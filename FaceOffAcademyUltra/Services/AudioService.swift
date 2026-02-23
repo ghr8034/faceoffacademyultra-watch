@@ -7,25 +7,32 @@ class AudioService: NSObject {
     private var setPlayer: AVAudioPlayer?
     private var whistlePlayer: AVAudioPlayer?
     private var swizzlePlayer: AVAudioPlayer?
+    private var silencePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
+    private var sessionActivated: Bool = false
 
     override init() {
         super.init()
         activateSession()
+        preloadPlayers()
     }
 
     func setupAudioSession() {
         activateSession()
+        preloadPlayers()
+        startSilenceKeepAlive()
     }
 
     private func activateSession() {
+        guard !sessionActivated else { return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay, .mixWithOthers])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             try session.overrideOutputAudioPort(.none)
+            sessionActivated = true
         } catch {
             print("[AudioService] Session error: \(error)")
         }
@@ -41,12 +48,70 @@ class AudioService: NSObject {
         return nil
     }
 
+    private func preloadPlayers() {
+        if downPlayer == nil, let url = findAudioFile(named: "down", ext: "m4a") {
+            downPlayer = try? AVAudioPlayer(contentsOf: url)
+            downPlayer?.volume = 1.0
+            downPlayer?.prepareToPlay()
+        }
+        if setPlayer == nil, let url = findAudioFile(named: "set", ext: "m4a") {
+            setPlayer = try? AVAudioPlayer(contentsOf: url)
+            setPlayer?.volume = 1.0
+            setPlayer?.prepareToPlay()
+        }
+        if whistlePlayer == nil, let url = findAudioFile(named: "whistle", ext: "m4a") {
+            whistlePlayer = try? AVAudioPlayer(contentsOf: url)
+            whistlePlayer?.volume = 1.0
+            whistlePlayer?.prepareToPlay()
+        }
+        if swizzlePlayer == nil, let url = findAudioFile(named: "swizzle", ext: "m4a") {
+            swizzlePlayer = try? AVAudioPlayer(contentsOf: url)
+            swizzlePlayer?.volume = 1.0
+            swizzlePlayer?.prepareToPlay()
+        }
+    }
+
+    private func startSilenceKeepAlive() {
+        guard silencePlayer == nil else { return }
+        let sampleRate: Double = 44100
+        let samples = Int(sampleRate * 0.5)
+        var silent = [Int16](repeating: 0, count: samples)
+        silent[0] = 1
+        let wavData = buildWAV(samples: silent, sampleRate: Int(sampleRate))
+        do {
+            let player = try AVAudioPlayer(data: wavData)
+            player.numberOfLoops = -1
+            player.volume = 0.01
+            player.prepareToPlay()
+            player.play()
+            silencePlayer = player
+        } catch {
+            print("[AudioService] Silence keep-alive error: \(error)")
+        }
+    }
+
+    private func stopSilenceKeepAlive() {
+        silencePlayer?.stop()
+        silencePlayer = nil
+    }
+
+    private func playPreloaded(_ player: AVAudioPlayer?, label: String) -> Bool {
+        guard let player else { return false }
+        player.currentTime = 0
+        player.prepareToPlay()
+        if player.play() {
+            lastPlayedSound = "\(label) \u{1F50A}"
+            audioPlaybackConfirmed = true
+            return true
+        }
+        return false
+    }
+
     func speakDown() {
-        activateSession()
+        if playPreloaded(downPlayer, label: "DOWN") { return }
         if let url = findAudioFile(named: "down", ext: "m4a") {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
-                downPlayer?.stop()
                 downPlayer = player
                 player.volume = 1.0
                 player.prepareToPlay()
@@ -58,8 +123,6 @@ class AudioService: NSObject {
             } catch {
                 print("[AudioService] Down play error: \(error)")
             }
-        } else {
-            print("[AudioService] down.m4a not found in bundle")
         }
         lastPlayedSound = "DOWN (TTS)"
         audioPlaybackConfirmed = true
@@ -67,11 +130,10 @@ class AudioService: NSObject {
     }
 
     func speakSet() {
-        activateSession()
+        if playPreloaded(setPlayer, label: "SET") { return }
         if let url = findAudioFile(named: "set", ext: "m4a") {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
-                setPlayer?.stop()
                 setPlayer = player
                 player.volume = 1.0
                 player.prepareToPlay()
@@ -83,8 +145,6 @@ class AudioService: NSObject {
             } catch {
                 print("[AudioService] Set play error: \(error)")
             }
-        } else {
-            print("[AudioService] set.m4a not found in bundle")
         }
         lastPlayedSound = "SET (TTS)"
         audioPlaybackConfirmed = true
@@ -102,10 +162,7 @@ class AudioService: NSObject {
     }
 
     func playWhistle(duration: Double = 0.8) {
-        activateSession()
-
-        whistlePlayer?.stop()
-        whistlePlayer = nil
+        if playPreloaded(whistlePlayer, label: "WHISTLE") { return }
 
         if let url = findAudioFile(named: "whistle", ext: "m4a") {
             do {
@@ -121,8 +178,6 @@ class AudioService: NSObject {
             } catch {
                 print("[AudioService] Whistle file play error: \(error)")
             }
-        } else {
-            print("[AudioService] whistle.m4a not found in bundle")
         }
 
         let wavData = generateWhistleWAV(duration: duration)
@@ -145,9 +200,7 @@ class AudioService: NSObject {
     }
 
     func playSwizzle() {
-        activateSession()
-        swizzlePlayer?.stop()
-        swizzlePlayer = nil
+        if playPreloaded(swizzlePlayer, label: "SWIZZLE") { return }
         if let url = findAudioFile(named: "swizzle", ext: "m4a") {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
@@ -162,8 +215,6 @@ class AudioService: NSObject {
             } catch {
                 print("[AudioService] Swizzle play error: \(error)")
             }
-        } else {
-            print("[AudioService] swizzle.m4a not found in bundle")
         }
         lastPlayedSound = "SWIZZLE (TTS)"
         audioPlaybackConfirmed = true
@@ -172,13 +223,16 @@ class AudioService: NSObject {
 
     func stopAll() {
         downPlayer?.stop()
-        downPlayer = nil
         setPlayer?.stop()
-        setPlayer = nil
         swizzlePlayer?.stop()
-        swizzlePlayer = nil
+        whistlePlayer?.stop()
         synthesizer.stopSpeaking(at: .immediate)
-        stopWhistle()
+        stopSilenceKeepAlive()
+        sessionActivated = false
+        downPlayer = nil
+        setPlayer = nil
+        swizzlePlayer = nil
+        whistlePlayer = nil
         lastPlayedSound = ""
         audioPlaybackConfirmed = false
     }
