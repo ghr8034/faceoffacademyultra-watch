@@ -12,6 +12,7 @@ struct ProfileView: View {
     @State private var clubTeam: String = ""
     @State private var graduationYear: String = ""
     @State private var position: String = "FOGO"
+    @State private var highlightLinks: [String] = ["", "", "", "", ""]
     @State private var showSignOutConfirmation: Bool = false
     @Environment(\.dismiss) private var dismiss
 
@@ -40,6 +41,7 @@ struct ProfileView: View {
                         avatarSection
                         personalInfoSection
                         lacrosseInfoSection
+                        highlightTapesSection
                         statsSection
                         signOutSection
                     }
@@ -73,6 +75,8 @@ struct ProfileView: View {
                 clubTeam = profile.clubTeam
                 graduationYear = profile.graduationYear
                 position = profile.position
+                highlightLinks = profile.highlightLinks
+                while highlightLinks.count < 5 { highlightLinks.append("") }
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
@@ -188,6 +192,39 @@ struct ProfileView: View {
         }
     }
 
+    private var highlightTapesSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Highlight Tapes")
+
+            VStack(spacing: 12) {
+                ForEach(0..<5, id: \.self) { index in
+                    HStack(spacing: 12) {
+                        Image(systemName: "play.rectangle.fill")
+                            .foregroundStyle(.red)
+                            .frame(width: 24)
+
+                        TextField("YouTube Link #\(index + 1)", text: $highlightLinks[index])
+                            .foregroundStyle(.white)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+
+                        if !highlightLinks[index].trimmingCharacters(in: .whitespaces).isEmpty,
+                           let url = URL(string: highlightLinks[index].trimmingCharacters(in: .whitespaces)) {
+                            Link(destination: url) {
+                                Image(systemName: "arrow.up.right.square")
+                                    .foregroundStyle(FOATheme.gold)
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .background(FOATheme.cardBackground)
+                    .clipShape(.rect(cornerRadius: 12))
+                }
+            }
+        }
+    }
+
     private var signOutSection: some View {
         Button {
             showSignOutConfirmation = true
@@ -283,6 +320,7 @@ struct ProfileView: View {
         profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
         profile.graduationYear = graduationYear
         profile.position = position
+        profile.highlightLinks = highlightLinks
         storageService.saveProfile(profile)
 
         guard !selectedState.isEmpty else { return }
