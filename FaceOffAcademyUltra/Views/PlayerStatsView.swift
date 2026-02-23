@@ -78,7 +78,7 @@ struct PlayerStatsView: View {
                         }
                     } label: {
                         VStack(spacing: 4) {
-                            Text("\(season.year)")
+                            Text(verbatim: "\(season.year)")
                                 .font(.system(.headline, design: .rounded))
                                 .monospacedDigit()
                             Text("\(season.games.count) games")
@@ -99,7 +99,7 @@ struct PlayerStatsView: View {
     private func seasonSummaryCard(_ season: Season) -> some View {
         VStack(spacing: 16) {
             HStack {
-                Text("\(season.year) Season")
+                Text(verbatim: "\(season.year) Season")
                     .font(.title3.bold())
                     .foregroundStyle(.white)
                 Spacer()
