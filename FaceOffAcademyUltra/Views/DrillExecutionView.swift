@@ -163,6 +163,8 @@ struct DrillExecutionView: View {
                 Text("Wait for the whistle...")
             case .whistle:
                 Text("GO! GO! GO!")
+            case .swizzle:
+                Text("SWIZZLE!")
             case .playTime:
                 Text("Play through")
             case .repComplete:

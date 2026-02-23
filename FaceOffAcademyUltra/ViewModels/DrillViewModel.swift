@@ -93,22 +93,34 @@ class DrillViewModel {
         try? await Task.sleep(for: .milliseconds(Int(downToSetDelay * 1000)))
         guard !Task.isCancelled else { return }
 
-        phase = .set
-        audioService.speakSet()
+        if settings.swizzleMode {
+            phase = .swizzle
+            audioService.playSwizzle()
 
-        let setToWhistleDelay = settings.randomSetToWhistleTime
-        try? await Task.sleep(for: .milliseconds(Int(setToWhistleDelay * 1000)))
-        guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled else { return }
 
-        phase = .whistle
-        audioService.playWhistle(duration: 0.6)
+            phase = .playTime
+            try? await Task.sleep(for: .milliseconds(Int(settings.playTimeAfterWhistle * 1000)))
+            guard !Task.isCancelled else { return }
+        } else {
+            phase = .set
+            audioService.speakSet()
 
-        try? await Task.sleep(for: .milliseconds(600))
-        guard !Task.isCancelled else { return }
+            let setToWhistleDelay = settings.randomSetToWhistleTime
+            try? await Task.sleep(for: .milliseconds(Int(setToWhistleDelay * 1000)))
+            guard !Task.isCancelled else { return }
 
-        phase = .playTime
-        try? await Task.sleep(for: .milliseconds(Int(settings.playTimeAfterWhistle * 1000)))
-        guard !Task.isCancelled else { return }
+            phase = .whistle
+            audioService.playWhistle(duration: 0.6)
+
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+
+            phase = .playTime
+            try? await Task.sleep(for: .milliseconds(Int(settings.playTimeAfterWhistle * 1000)))
+            guard !Task.isCancelled else { return }
+        }
 
         phase = .repComplete
         try? await Task.sleep(for: .milliseconds(500))
@@ -146,6 +158,7 @@ class DrillViewModel {
         case .down: return "DOWN"
         case .set: return "SET"
         case .whistle: return "GO!"
+        case .swizzle: return "SWIZZLE!"
         case .playTime: return "PLAY"
         case .repComplete: return "REP \(currentRep)"
         case .sessionComplete: return "COMPLETE"
@@ -159,6 +172,7 @@ class DrillViewModel {
         case .down: return Color(red: 1.0, green: 0.6, blue: 0.0)
         case .set: return Color(red: 1.0, green: 0.84, blue: 0.0)
         case .whistle: return Color(red: 0.0, green: 1.0, blue: 0.4)
+        case .swizzle: return Color(red: 0.0, green: 1.0, blue: 0.4)
         case .playTime: return Color(red: 0.0, green: 0.8, blue: 1.0)
         case .repComplete: return Color(red: 0.96, green: 0.72, blue: 0.19)
         case .sessionComplete: return Color(red: 0.0, green: 1.0, blue: 0.4)

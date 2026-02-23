@@ -6,6 +6,7 @@ class AudioService: NSObject {
     private var downPlayer: AVAudioPlayer?
     private var setPlayer: AVAudioPlayer?
     private var whistlePlayer: AVAudioPlayer?
+    private var swizzlePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
@@ -142,11 +143,39 @@ class AudioService: NSObject {
         whistlePlayer = nil
     }
 
+    func playSwizzle() {
+        activateSession()
+        swizzlePlayer?.stop()
+        swizzlePlayer = nil
+        if let url = findAudioFile(named: "swizzle", ext: "m4a") {
+            do {
+                let player = try AVAudioPlayer(contentsOf: url)
+                swizzlePlayer = player
+                player.volume = 1.0
+                player.prepareToPlay()
+                if player.play() {
+                    lastPlayedSound = "SWIZZLE \u{1F50A}"
+                    audioPlaybackConfirmed = true
+                    return
+                }
+            } catch {
+                print("[AudioService] Swizzle play error: \(error)")
+            }
+        } else {
+            print("[AudioService] swizzle.m4a not found in bundle")
+        }
+        lastPlayedSound = "SWIZZLE (TTS)"
+        audioPlaybackConfirmed = true
+        speakWord("Swizzle")
+    }
+
     func stopAll() {
         downPlayer?.stop()
         downPlayer = nil
         setPlayer?.stop()
         setPlayer = nil
+        swizzlePlayer?.stop()
+        swizzlePlayer = nil
         synthesizer.stopSpeaking(at: .immediate)
         stopWhistle()
         lastPlayedSound = ""

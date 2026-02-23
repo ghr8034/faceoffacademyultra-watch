@@ -14,7 +14,6 @@ nonisolated struct DrillSettings: Codable, Sendable {
     }
 
     var randomSetToWhistleTime: Double {
-        if swizzleMode { return 0.5 }
         return Double.random(in: minSetToWhistleTime...maxSetToWhistleTime)
     }
 }

@@ -6,6 +6,7 @@ nonisolated enum DrillPhase: Sendable, Equatable {
     case down
     case set
     case whistle
+    case swizzle
     case playTime
     case repComplete
     case sessionComplete
