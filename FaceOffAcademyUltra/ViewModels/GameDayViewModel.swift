@@ -1,0 +1,198 @@
+import SwiftUI
+
+@Observable
+@MainActor
+class GameDayViewModel {
+    var matchups: [GameMatchup] = []
+    var selectedGame: GameMatchup?
+    var faceoffPlayers: [FaceoffPlayer] = []
+    var isLoading: Bool = false
+    var isLoadingFaceoff: Bool = false
+    var isLoadingFaceoffStats: Bool = false
+    var errorMessage: String?
+    var lastUpdated: Date?
+    var selectedDate: Date = Date()
+    var selectedDivision: NCAADivision = .d1
+
+    private let service = GameDayService()
+    private var refreshTask: Task<Void, Never>?
+    private var faceoffTask: Task<Void, Never>?
+    private var matchupCache: [String: [GameMatchup]] = [:]
+
+    private func cacheKey(for date: Date, division: NCAADivision) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "\(formatter.string(from: date))-\(division.rawValue)"
+    }
+
+    var isToday: Bool {
+        Calendar.current.isDateInToday(selectedDate)
+    }
+
+    var seasonStartDate: Date {
+        var components = DateComponents()
+        components.year = 2025
+        components.month = 2
+        components.day = 1
+        return Calendar.current.date(from: components) ?? Date()
+    }
+
+    var canGoForward: Bool {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: selectedDate) ?? selectedDate
+        return tomorrow <= Calendar.current.startOfDay(for: Date()).addingTimeInterval(86400)
+    }
+
+    var canGoBack: Bool {
+        selectedDate > seasonStartDate
+    }
+
+    func goToPreviousDay() {
+        guard canGoBack else { return }
+        if let newDate = Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) {
+            selectedDate = newDate
+            clearAndReload()
+        }
+    }
+
+    func goToNextDay() {
+        guard canGoForward else { return }
+        if let newDate = Calendar.current.date(byAdding: .day, value: 1, to: selectedDate) {
+            selectedDate = newDate
+            clearAndReload()
+        }
+    }
+
+    func goToDate(_ date: Date) {
+        selectedDate = date
+        clearAndReload()
+    }
+
+    private func clearAndReload() {
+        selectedGame = nil
+        faceoffPlayers = []
+        faceoffTask?.cancel()
+        matchups = []
+        errorMessage = nil
+        Task { await loadMatchups() }
+    }
+
+    func startAutoRefresh() {
+        refreshTask?.cancel()
+        refreshTask = Task {
+            await loadMatchups()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled && isToday {
+                    await loadMatchups()
+                    if let game = selectedGame {
+                        await loadFaceoffPlayers(for: game)
+                    }
+                }
+            }
+        }
+    }
+
+    func stopAutoRefresh() {
+        refreshTask?.cancel()
+        refreshTask = nil
+    }
+
+    func loadMatchups() async {
+        if matchups.isEmpty { isLoading = true }
+        errorMessage = nil
+
+        let key = cacheKey(for: selectedDate, division: selectedDivision)
+
+        if !isToday, let cached = matchupCache[key] {
+            matchups = cached
+            lastUpdated = Date()
+            isLoading = false
+            return
+        }
+
+        do {
+            let dateToFetch = isToday ? nil : selectedDate
+            let results = try await service.fetchMatchups(for: dateToFetch, division: selectedDivision, includeFaceoffs: false)
+            matchups = results
+            lastUpdated = Date()
+            isLoading = false
+
+            backfillFaceoffStats(for: results, cacheKey: key)
+        } catch {
+            if matchups.isEmpty {
+                errorMessage = "No games found for this date."
+            }
+            isLoading = false
+        }
+    }
+
+    private func backfillFaceoffStats(for games: [GameMatchup], cacheKey key: String) {
+        faceoffTask?.cancel()
+        let needsFaceoffs = games.filter { $0.gameState == "live" || $0.gameState == "final" }
+        guard !needsFaceoffs.isEmpty else {
+            if !isToday { matchupCache[key] = matchups }
+            return
+        }
+
+        isLoadingFaceoffStats = true
+        faceoffTask = Task {
+            let maxConcurrent = 6
+            for batchStart in stride(from: 0, to: needsFaceoffs.count, by: maxConcurrent) {
+                guard !Task.isCancelled else { return }
+                let batchEnd = min(batchStart + maxConcurrent, needsFaceoffs.count)
+                let batch = Array(needsFaceoffs[batchStart..<batchEnd])
+
+                let updated = await withTaskGroup(of: GameMatchup.self) { group in
+                    for game in batch {
+                        group.addTask {
+                            await self.service.fetchFaceoffStatsForMatchup(game)
+                        }
+                    }
+                    var results: [GameMatchup] = []
+                    for await result in group {
+                        results.append(result)
+                    }
+                    return results
+                }
+
+                guard !Task.isCancelled else { return }
+                for updatedGame in updated {
+                    if let idx = matchups.firstIndex(where: { $0.id == updatedGame.id }) {
+                        matchups[idx] = updatedGame
+                    }
+                }
+            }
+
+            isLoadingFaceoffStats = false
+            if !isToday {
+                matchupCache[key] = matchups
+            }
+        }
+    }
+
+    func loadFaceoffPlayers(for game: GameMatchup) async {
+        isLoadingFaceoff = true
+        faceoffPlayers = await service.fetchFaceoffPlayers(gameID: game.id, teams: nil)
+        isLoadingFaceoff = false
+    }
+
+    func selectGame(_ game: GameMatchup) {
+        selectedGame = game
+        Task {
+            await loadFaceoffPlayers(for: game)
+        }
+    }
+
+    func clearSelection() {
+        selectedGame = nil
+        faceoffPlayers = []
+    }
+
+    func switchDivision(to division: NCAADivision) {
+        guard division != selectedDivision else { return }
+        selectedDivision = division
+        clearSelection()
+        matchups = []
+        Task { await loadMatchups() }
+    }
+}

@@ -1,0 +1,255 @@
+import SwiftUI
+
+nonisolated struct ScoreboardResponse: Codable, Sendable {
+    let games: [GameWrapper]
+}
+
+nonisolated struct GameWrapper: Codable, Sendable {
+    let game: ScoreboardGame
+}
+
+nonisolated struct ScoreboardGame: Codable, Sendable, Identifiable {
+    var id: String { gameID }
+    let gameID: String
+    let away: ScoreboardTeam
+    let home: ScoreboardTeam
+    let title: String
+    let startTime: String
+    let startDate: String
+    let gameState: String
+    let currentPeriod: String
+    let contestClock: String
+    let finalMessage: String
+}
+
+nonisolated struct ScoreboardTeam: Codable, Sendable {
+    let score: String
+    let names: TeamNames
+    let winner: Bool
+    let rank: String
+    let conferences: [TeamConference]
+}
+
+nonisolated struct TeamNames: Codable, Sendable {
+    let char6: String
+    let short: String
+    let seo: String
+}
+
+nonisolated struct TeamConference: Codable, Sendable {
+    let conferenceName: String
+    let conferenceSeo: String
+}
+
+nonisolated struct GameDetailResponse: Codable, Sendable {
+    let contests: [ContestDetail]
+}
+
+nonisolated struct ContestDetail: Codable, Sendable {
+    let id: String
+    let gameState: String?
+    let startTime: String?
+    let startTimeEpoch: Int?
+    let hasBoxscore: Bool?
+    let teams: [ContestTeam]?
+    let linescores: [LineScore]?
+}
+
+nonisolated struct ContestTeam: Codable, Sendable {
+    let teamId: String
+    let isHome: Bool
+    let color: String?
+    let seoname: String?
+    let nameShort: String?
+    let name6Char: String?
+    let teamRank: String?
+    let score: Int?
+    let record: String?
+    let isWinner: Bool?
+}
+
+nonisolated struct LineScore: Codable, Sendable {
+    let teamId: String?
+    let periods: [String]?
+}
+
+nonisolated struct BoxscoreResponse: Codable, Sendable {
+    let status: String?
+    let period: String?
+    let teams: [BoxscoreTeamInfo]?
+    let teamBoxscore: [BoxscoreDetails]?
+}
+
+nonisolated struct PlayByPlayResponse: Codable, Sendable {
+    let periods: [PlayByPlayPeriod]?
+    let teams: [PlayByPlayTeam]?
+}
+
+nonisolated struct PlayByPlayTeam: Codable, Sendable {
+    let teamId: String
+    let nameShort: String
+    let name6Char: String
+}
+
+nonisolated struct PlayByPlayPeriod: Codable, Sendable {
+    let periodNumber: Int
+    let playbyplayStats: [PlayByPlayStat]?
+}
+
+nonisolated struct PlayByPlayStat: Codable, Sendable {
+    let teamId: FlexibleInt?
+    let plays: [PlayByPlayEntry]?
+}
+
+nonisolated struct FlexibleInt: Codable, Sendable {
+    let value: Int?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let intVal = try? container.decode(Int.self) {
+            value = intVal
+        } else if let strVal = try? container.decode(String.self) {
+            value = Int(strVal)
+        } else {
+            value = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
+nonisolated struct PlayByPlayEntry: Codable, Sendable {
+    let playText: String?
+}
+
+nonisolated struct BoxscoreTeamInfo: Codable, Sendable {
+    let teamId: String
+    let nameShort: String
+    let color: String?
+}
+
+nonisolated struct BoxscoreDetails: Codable, Sendable {
+    let teamId: Int
+    let playerStats: [PlayerStatsLacrosse]?
+}
+
+nonisolated struct PlayerStatsLacrosse: Sendable {
+    let firstName: String
+    let lastName: String
+    let position: String
+    let number: Int
+    let starter: Bool
+    let groundBalls: String
+    let drawControls: String
+    let goals: String
+    let assists: String
+    let turnovers: String
+    let causedTurnovers: String
+}
+
+extension PlayerStatsLacrosse: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        firstName = (try? container.decode(String.self, forKey: .firstName)) ?? ""
+        lastName = (try? container.decode(String.self, forKey: .lastName)) ?? ""
+        position = (try? container.decode(String.self, forKey: .position)) ?? ""
+        starter = (try? container.decode(Bool.self, forKey: .starter)) ?? false
+        groundBalls = (try? container.decode(String.self, forKey: .groundBalls)) ?? "0"
+        drawControls = (try? container.decode(String.self, forKey: .drawControls)) ?? "0"
+        goals = (try? container.decode(String.self, forKey: .goals)) ?? "0"
+        assists = (try? container.decode(String.self, forKey: .assists)) ?? "0"
+        turnovers = (try? container.decode(String.self, forKey: .turnovers)) ?? "0"
+        causedTurnovers = (try? container.decode(String.self, forKey: .causedTurnovers)) ?? "0"
+        if let intNum = try? container.decode(Int.self, forKey: .number) {
+            number = intNum
+        } else if let strNum = try? container.decode(String.self, forKey: .number), let parsed = Int(strNum) {
+            number = parsed
+        } else {
+            number = 0
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case firstName, lastName, position, number, starter
+        case groundBalls, drawControls, goals, assists, turnovers, causedTurnovers
+    }
+}
+
+struct GameMatchup: Identifiable, Sendable {
+    let id: String
+    let homeTeam: String
+    let awayTeam: String
+    let homeScore: String
+    let awayScore: String
+    let homeColor: Color
+    let awayColor: Color
+    let homeRecord: String
+    let awayRecord: String
+    let homeRank: String
+    let awayRank: String
+    let gameState: String
+    let startTime: String
+    let currentPeriod: String
+    let contestClock: String
+    let finalMessage: String
+    let homeConference: String
+    let awayConference: String
+    let homeFaceoffsWon: Int
+    let awayFaceoffsWon: Int
+    let totalFaceoffs: Int
+
+    var homeFOPercent: String {
+        guard totalFaceoffs > 0 else { return "" }
+        let pct = Double(homeFaceoffsWon) / Double(totalFaceoffs) * 100
+        return String(format: "%.0f%%", pct)
+    }
+
+    var awayFOPercent: String {
+        guard totalFaceoffs > 0 else { return "" }
+        let pct = Double(awayFaceoffsWon) / Double(totalFaceoffs) * 100
+        return String(format: "%.0f%%", pct)
+    }
+
+    var statusText: String {
+        switch gameState {
+        case "final":
+            return finalMessage.isEmpty ? "FINAL" : finalMessage.uppercased()
+        case "live":
+            let period = currentPeriod.isEmpty ? "" : currentPeriod
+            let clock = contestClock == "0:00" ? "" : contestClock
+            if !period.isEmpty && !clock.isEmpty {
+                return "\(period) - \(clock)"
+            } else if !period.isEmpty {
+                return period
+            }
+            return "LIVE"
+        default:
+            return startTime == "TBA" ? "TBA" : startTime
+        }
+    }
+
+    var isLive: Bool { gameState == "live" }
+    var isFinal: Bool { gameState == "final" }
+    var isUpcoming: Bool { gameState == "pre" }
+}
+
+struct FaceoffPlayer: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let number: Int
+    let teamName: String
+    let teamColor: Color
+    let groundBalls: Int
+    let faceoffsWon: Int
+    let faceoffsLost: Int
+    let position: String
+
+    var faceoffPercentage: Double {
+        let total = faceoffsWon + faceoffsLost
+        guard total > 0 else { return 0 }
+        return Double(faceoffsWon) / Double(total) * 100
+    }
+}

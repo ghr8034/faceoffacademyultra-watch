@@ -1,0 +1,14 @@
+import Foundation
+
+nonisolated struct UserProfile: Codable, Sendable {
+    var name: String = ""
+    var email: String = ""
+    var cellPhone: String = ""
+    var state: String = ""
+    var highSchool: String = ""
+    var clubTeam: String = ""
+    var graduationYear: String = ""
+    var position: String = "FOGO"
+    var totalReps: Int = 0
+    var totalPracticeMinutes: Double = 0
+}

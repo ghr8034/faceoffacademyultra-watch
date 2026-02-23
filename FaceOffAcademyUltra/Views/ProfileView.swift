@@ -1,0 +1,296 @@
+import SwiftUI
+
+struct ProfileView: View {
+    let storageService: StorageService
+    let authService: AuthService
+    let pushService: PushNotificationService
+    @State private var name: String = ""
+    @State private var email: String = ""
+    @State private var cellPhone: String = ""
+    @State private var selectedState: String = ""
+    @State private var highSchool: String = ""
+    @State private var clubTeam: String = ""
+    @State private var graduationYear: String = ""
+    @State private var position: String = "FOGO"
+    @State private var showSignOutConfirmation: Bool = false
+    @Environment(\.dismiss) private var dismiss
+
+    private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
+
+    private let usStates = [
+        "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA",
+        "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD",
+        "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ",
+        "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC",
+        "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"
+    ]
+
+    private var graduationYears: [String] {
+        let current = Calendar.current.component(.year, from: Date())
+        return (current...(current + 8)).map { String($0) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                FOATheme.background.ignoresSafeArea()
+
+                ScrollView {
+                    VStack(spacing: 24) {
+                        avatarSection
+                        personalInfoSection
+                        lacrosseInfoSection
+                        statsSection
+                        signOutSection
+                    }
+                    .padding()
+                }
+            }
+            .preferredColorScheme(.dark)
+            .navigationTitle("Profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundStyle(FOATheme.gold)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save") {
+                        saveProfile()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(FOATheme.gold)
+                }
+            }
+            .onAppear {
+                let profile = storageService.profile
+                name = profile.name
+                email = profile.email
+                cellPhone = profile.cellPhone
+                selectedState = profile.state
+                highSchool = profile.highSchool
+                clubTeam = profile.clubTeam
+                graduationYear = profile.graduationYear
+                position = profile.position
+            }
+            .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
+                Button("Sign Out", role: .destructive) {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        authService.signOut()
+                    }
+                }
+            } message: {
+                Text("Are you sure you want to sign out?")
+            }
+        }
+    }
+
+    private var avatarSection: some View {
+        VStack(spacing: 12) {
+            Circle()
+                .fill(FOATheme.gold.opacity(0.2))
+                .frame(width: 100, height: 100)
+                .overlay {
+                    Text(initials)
+                        .font(.system(size: 36, weight: .bold))
+                        .foregroundStyle(FOATheme.gold)
+                }
+
+            if !name.isEmpty {
+                Text(name)
+                    .font(.title2.bold())
+                    .foregroundStyle(.white)
+            }
+
+            if !email.isEmpty {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                    Text(email)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var initials: String {
+        let components = name.split(separator: " ")
+        let first = components.first?.prefix(1) ?? ""
+        let last = components.count > 1 ? components.last?.prefix(1) ?? "" : ""
+        let result = "\(first)\(last)".uppercased()
+        return result.isEmpty ? "?" : result
+    }
+
+    private var personalInfoSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Personal Info")
+
+            VStack(spacing: 12) {
+                profileField(icon: "person.fill", placeholder: "Full Name", text: $name)
+                    .textContentType(.name)
+
+                profileField(icon: "phone.fill", placeholder: "Cell Phone", text: $cellPhone)
+                    .textContentType(.telephoneNumber)
+                    .keyboardType(.phonePad)
+
+                pickerField(icon: "mappin.circle.fill", title: "State", selection: $selectedState) {
+                    Text("Select State").tag("")
+                    ForEach(usStates, id: \.self) { state in
+                        Text(state).tag(state)
+                    }
+                }
+            }
+        }
+    }
+
+    private var lacrosseInfoSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Lacrosse Info")
+
+            VStack(spacing: 12) {
+                profileField(icon: "building.columns.fill", placeholder: "High School", text: $highSchool)
+
+                profileField(icon: "shield.fill", placeholder: "Club Team", text: $clubTeam)
+
+                pickerField(icon: "graduationcap.fill", title: "Graduation Year", selection: $graduationYear) {
+                    Text("Select Year").tag("")
+                    ForEach(graduationYears, id: \.self) { year in
+                        Text(year).tag(year)
+                    }
+                }
+
+                pickerField(icon: "sportscourt.fill", title: "Position", selection: $position) {
+                    ForEach(positions, id: \.self) { pos in
+                        Text(pos).tag(pos)
+                    }
+                }
+            }
+        }
+    }
+
+    private var statsSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Career Stats")
+
+            HStack(spacing: 12) {
+                statCard(value: "\(storageService.profile.totalReps)", label: "Total Reps", icon: "repeat")
+                statCard(value: String(format: "%.0f", storageService.profile.totalPracticeMinutes), label: "Minutes", icon: "clock.fill")
+            }
+
+            HStack(spacing: 12) {
+                statCard(value: "\(storageService.sessions.count)", label: "Sessions", icon: "calendar")
+                statCard(value: weeklySessionsCount, label: "This Week", icon: "flame.fill")
+            }
+        }
+    }
+
+    private var signOutSection: some View {
+        Button {
+            showSignOutConfirmation = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                Text("Sign Out")
+            }
+            .font(.subheadline.bold())
+            .foregroundStyle(.red)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(.red.opacity(0.1))
+            .clipShape(.rect(cornerRadius: 12))
+        }
+        .padding(.top, 8)
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.white)
+            Spacer()
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func profileField(icon: String, placeholder: String, text: Binding<String>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(FOATheme.gold)
+                .frame(width: 24)
+
+            TextField(placeholder, text: text)
+                .foregroundStyle(.white)
+        }
+        .padding(16)
+        .background(FOATheme.cardBackground)
+        .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private func pickerField<Content: View>(icon: String, title: String, selection: Binding<String>, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(FOATheme.gold)
+                .frame(width: 24)
+
+            Picker(title, selection: selection) {
+                content()
+            }
+            .tint(FOATheme.gold)
+
+            Spacer()
+        }
+        .padding(16)
+        .background(FOATheme.cardBackground)
+        .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private func statCard(value: String, label: String, icon: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(FOATheme.gold)
+
+            Text(value)
+                .font(.title2.bold())
+                .foregroundStyle(.white)
+
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(FOATheme.cardBackground)
+        .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private var weeklySessionsCount: String {
+        let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        let count = storageService.sessions.filter { $0.date > weekAgo }.count
+        return "\(count)"
+    }
+
+    private func saveProfile() {
+        var profile = storageService.profile
+        profile.name = name.trimmingCharacters(in: .whitespaces)
+        profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
+        profile.state = selectedState
+        profile.highSchool = highSchool.trimmingCharacters(in: .whitespaces)
+        profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
+        profile.graduationYear = graduationYear
+        profile.position = position
+        storageService.saveProfile(profile)
+
+        guard !selectedState.isEmpty else { return }
+        Task {
+            await pushService.registerDeviceWithBackend(
+                email: authService.currentUserEmail,
+                state: selectedState
+            )
+        }
+    }
+}
