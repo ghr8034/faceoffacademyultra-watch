@@ -17,6 +17,7 @@ struct HomeView: View {
     @State private var showFOAPlus = false
     @State private var showGameDay = false
     @State private var showMenu = false
+    @State private var showPlayerStats = false
     @State private var drillViewModel: DrillViewModel?
 
     var body: some View {
@@ -76,6 +77,9 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showGameDay) {
                 GameDayView()
+            }
+            .sheet(isPresented: $showPlayerStats) {
+                PlayerStatsView()
             }
             .sheet(isPresented: $showMenu) {
                 menuSheet
@@ -192,6 +196,10 @@ struct HomeView: View {
                 menuRow(icon: "sportscourt.fill", title: "Game Day", color: .green) {
                     showMenu = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showGameDay = true }
+                }
+                menuRow(icon: "chart.bar.fill", title: "Player Stats", color: .cyan) {
+                    showMenu = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPlayerStats = true }
                 }
                 menuRow(icon: "bag.fill", title: "FOA Store", color: .orange) {
                     showMenu = false
