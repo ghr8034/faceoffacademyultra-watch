@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct ProfileView: View {
     let storageService: StorageService
@@ -16,6 +17,8 @@ struct ProfileView: View {
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", "", "", ""]
     @State private var showSignOutConfirmation: Bool = false
+    @State private var selectedPhotoItem: PhotosPickerItem? = nil
+    @State private var playerPhotoData: Data? = nil
     @Environment(\.dismiss) private var dismiss
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
@@ -88,6 +91,7 @@ struct ProfileView: View {
                 highlightLinks = profile.highlightLinks
                 foaCoach = profile.foaCoach
                 contactEmail = profile.contactEmail
+                playerPhotoData = profile.photoData
                 while highlightLinks.count < 5 { highlightLinks.append("") }
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
@@ -105,14 +109,43 @@ struct ProfileView: View {
 
     private var avatarSection: some View {
         VStack(spacing: 12) {
-            Circle()
-                .fill(FOATheme.gold.opacity(0.2))
-                .frame(width: 100, height: 100)
-                .overlay {
-                    Text(initials)
-                        .font(.system(size: 36, weight: .bold))
-                        .foregroundStyle(FOATheme.gold)
+            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                ZStack(alignment: .bottomTrailing) {
+                    if let playerPhotoData, let uiImage = UIImage(data: playerPhotoData) {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 110, height: 110)
+                            .clipShape(Circle())
+                    } else {
+                        Circle()
+                            .fill(FOATheme.gold.opacity(0.2))
+                            .frame(width: 110, height: 110)
+                            .overlay {
+                                Text(initials)
+                                    .font(.system(size: 36, weight: .bold))
+                                    .foregroundStyle(FOATheme.gold)
+                            }
+                    }
+
+                    Circle()
+                        .fill(FOATheme.gold)
+                        .frame(width: 32, height: 32)
+                        .overlay {
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.black)
+                        }
+                        .offset(x: 2, y: 2)
                 }
+            }
+            .onChange(of: selectedPhotoItem) { _, newItem in
+                Task {
+                    if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                        playerPhotoData = data
+                    }
+                }
+            }
 
             if !name.isEmpty {
                 Text(name)
@@ -347,6 +380,7 @@ struct ProfileView: View {
         profile.foaCoach = foaCoach
         profile.contactEmail = contactEmail.trimmingCharacters(in: .whitespaces)
         profile.highlightLinks = highlightLinks
+        profile.photoData = playerPhotoData
         storageService.saveProfile(profile)
 
         guard !selectedState.isEmpty else { return }

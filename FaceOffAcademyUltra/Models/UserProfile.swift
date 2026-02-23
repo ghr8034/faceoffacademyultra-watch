@@ -14,4 +14,5 @@ nonisolated struct UserProfile: Codable, Sendable {
     var foaCoach: String = ""
     var contactEmail: String = ""
     var highlightLinks: [String] = ["", "", "", "", ""]
+    var photoData: Data? = nil
 }
