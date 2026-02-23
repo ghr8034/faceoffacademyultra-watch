@@ -13,6 +13,7 @@ struct ProfileView: View {
     @State private var graduationYear: String = ""
     @State private var position: String = "FOGO"
     @State private var foaCoach: String = ""
+    @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", "", "", ""]
     @State private var showSignOutConfirmation: Bool = false
     @Environment(\.dismiss) private var dismiss
@@ -86,6 +87,7 @@ struct ProfileView: View {
                 position = profile.position
                 highlightLinks = profile.highlightLinks
                 foaCoach = profile.foaCoach
+                contactEmail = profile.contactEmail
                 while highlightLinks.count < 5 { highlightLinks.append("") }
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
@@ -150,6 +152,11 @@ struct ProfileView: View {
                 profileField(icon: "phone.fill", placeholder: "Cell Phone", text: $cellPhone)
                     .textContentType(.telephoneNumber)
                     .keyboardType(.phonePad)
+
+                profileField(icon: "envelope.fill", placeholder: "Best Contact Email (Recruiting)", text: $contactEmail)
+                    .textContentType(.emailAddress)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
 
                 pickerField(icon: "mappin.circle.fill", title: "State", selection: $selectedState) {
                     Text("Select State").tag("")
@@ -338,6 +345,7 @@ struct ProfileView: View {
         profile.graduationYear = graduationYear
         profile.position = position
         profile.foaCoach = foaCoach
+        profile.contactEmail = contactEmail.trimmingCharacters(in: .whitespaces)
         profile.highlightLinks = highlightLinks
         storageService.saveProfile(profile)
 

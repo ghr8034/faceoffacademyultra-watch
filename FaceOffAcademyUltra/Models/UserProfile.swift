@@ -12,5 +12,6 @@ nonisolated struct UserProfile: Codable, Sendable {
     var totalReps: Int = 0
     var totalPracticeMinutes: Double = 0
     var foaCoach: String = ""
+    var contactEmail: String = ""
     var highlightLinks: [String] = ["", "", "", "", ""]
 }
