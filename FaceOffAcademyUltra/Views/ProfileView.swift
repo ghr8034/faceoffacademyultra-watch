@@ -24,7 +24,7 @@ struct ProfileView: View {
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
     private let foaCoaches = [
-        "Anthony Kelly", "Brendan Fowler", "Chris Eck",
+        "Brendan Fowler", "Chris Eck",
         "Chris Mattes", "Colby Cohen", "Greg Gurenlian",
         "Jake Withers", "Jerry Ragones",
         "Peyton Smith", "Ted Ottens", "Trevor Baptiste",
