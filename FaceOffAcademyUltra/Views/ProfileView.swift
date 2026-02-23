@@ -26,7 +26,7 @@ struct ProfileView: View {
     private let foaCoaches = [
         "Brendan Fowler", "Chris Eck",
         "Chris Mattes", "Colby Cohen", "Greg Gurenlian",
-        "Jake Withers", "Jerry Ragones",
+        "Jake Withers", "Jerry Ragonese",
         "Peyton Smith", "Ted Ottens", "Trevor Baptiste",
         "Zac Tucci"
     ]
