@@ -12,11 +12,18 @@ struct ProfileView: View {
     @State private var clubTeam: String = ""
     @State private var graduationYear: String = ""
     @State private var position: String = "FOGO"
+    @State private var foaCoach: String = ""
     @State private var highlightLinks: [String] = ["", "", "", "", ""]
     @State private var showSignOutConfirmation: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
+
+    private let foaCoaches = [
+        "Brian Burkhart", "Chris Reisman", "Danny Brennan",
+        "Jake Bernhardt", "Jeff Teat", "Matt Landis",
+        "Nick Aponte", "Ryan Conwell", "TD Ierlan", "Other"
+    ]
 
     private let usStates = [
         "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA",
@@ -76,6 +83,7 @@ struct ProfileView: View {
                 graduationYear = profile.graduationYear
                 position = profile.position
                 highlightLinks = profile.highlightLinks
+                foaCoach = profile.foaCoach
                 while highlightLinks.count < 5 { highlightLinks.append("") }
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
@@ -170,6 +178,13 @@ struct ProfileView: View {
                 pickerField(icon: "sportscourt.fill", title: "Position", selection: $position) {
                     ForEach(positions, id: \.self) { pos in
                         Text(pos).tag(pos)
+                    }
+                }
+
+                pickerField(icon: "person.2.fill", title: "FOA Coach", selection: $foaCoach) {
+                    Text("Select Coach").tag("")
+                    ForEach(foaCoaches, id: \.self) { coach in
+                        Text(coach).tag(coach)
                     }
                 }
             }
@@ -320,6 +335,7 @@ struct ProfileView: View {
         profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
         profile.graduationYear = graduationYear
         profile.position = position
+        profile.foaCoach = foaCoach
         profile.highlightLinks = highlightLinks
         storageService.saveProfile(profile)
 
