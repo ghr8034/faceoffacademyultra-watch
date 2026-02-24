@@ -127,8 +127,11 @@ class DrillViewModel {
         guard !Task.isCancelled else { return }
         if currentRep < settings.numberOfReps {
             audioService.playReadyBeep()
+            try? await Task.sleep(for: .milliseconds(1000))
+            guard !Task.isCancelled else { return }
+        } else {
+            try? await Task.sleep(for: .milliseconds(400))
         }
-        try? await Task.sleep(for: .milliseconds(400))
     }
 
     private func saveDrillSession() {
