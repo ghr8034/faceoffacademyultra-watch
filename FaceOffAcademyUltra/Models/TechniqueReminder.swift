@@ -21,12 +21,13 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
     case plunger = "Plunger"
     case rake = "Rake"
     case pushPull = "Push/Pull"
-    case quickHands = "Quick Hands"
+    case quickHands = "Chops"
     case wristStrength = "Wrist Strength"
-    case bodyPosition = "Body Position"
+    case bodyPosition = "Stance Optimization"
     case counterMoves = "Counter Moves"
     case exitSpeed = "Exit Speed"
     case gripWork = "Grip Work"
+    case wallBall = "Wall Ball"
 
     var icon: String {
         switch self {
@@ -40,6 +41,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .counterMoves: return "arrow.triangle.2.circlepath"
         case .exitSpeed: return "hare.fill"
         case .gripWork: return "hand.point.up.fill"
+        case .wallBall: return "figure.lacrosse"
         }
     }
 
@@ -55,6 +57,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .counterMoves: return "Always have a Plan B ready"
         case .exitSpeed: return "Win it clean and get out fast"
         case .gripWork: return "Choke up or slide back — own your grip"
+        case .wallBall: return "Reps on the wall build muscle memory"
         }
     }
 }
