@@ -81,6 +81,12 @@ nonisolated class GameDayService: Sendable {
         return try JSONDecoder().decode(PlayByPlayResponse.self, from: data)
     }
 
+    func fetchTeamStats(gameID: String) async throws -> TeamStatsResponse {
+        let url = URL(string: "\(baseURL)/game/\(gameID)/team-stats")!
+        let data = try await fetchWithRetry(from: url)
+        return try JSONDecoder().decode(TeamStatsResponse.self, from: data)
+    }
+
     struct FaceoffTally: Sendable {
         var playerWins: [String: Int] = [:]
         var playerLosses: [String: Int] = [:]
@@ -238,19 +244,7 @@ nonisolated class GameDayService: Sendable {
     func fetchFaceoffStatsForMatchup(_ matchup: GameMatchup) async -> GameMatchup {
         guard matchup.gameState == "live" || matchup.gameState == "final" else { return matchup }
 
-        var homeTeamId: String?
-        var awayTeamId: String?
-        if let detail = try? await fetchGameDetail(gameID: matchup.id) {
-            for team in (detail.teams ?? []) {
-                if team.isHome {
-                    homeTeamId = team.teamId
-                } else {
-                    awayTeamId = team.teamId
-                }
-            }
-        }
-
-        let foStats = await fetchTeamFaceoffStats(gameID: matchup.id, homeTeamId: homeTeamId, awayTeamId: awayTeamId)
+        let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: matchup.id)
         return GameMatchup(
             id: matchup.id,
             homeTeam: matchup.homeTeam,
@@ -276,12 +270,36 @@ nonisolated class GameDayService: Sendable {
         )
     }
 
-    func fetchTeamFaceoffStats(gameID: String, homeTeamId: String?, awayTeamId: String?) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
-        let teamNameMap: [String: String] = [:]
-        let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap)
-        let homeWins = homeTeamId.flatMap { tally.teamWins[$0] } ?? 0
-        let awayWins = awayTeamId.flatMap { tally.teamWins[$0] } ?? 0
-        return (homeWins, awayWins, tally.totalFaceoffs)
+    func fetchTeamFaceoffStatsFromAPI(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        guard let teamStats = try? await fetchTeamStats(gameID: gameID) else {
+            return (0, 0, 0)
+        }
+
+        let teams = teamStats.teams ?? []
+        let boxscores = teamStats.teamBoxscore ?? []
+
+        var homeTeamId: Int?
+        var awayTeamId: Int?
+        for team in teams {
+            if team.isHome {
+                homeTeamId = Int(team.teamId)
+            } else {
+                awayTeamId = Int(team.teamId)
+            }
+        }
+
+        var homeFOWon = 0
+        var awayFOWon = 0
+        for bs in boxscores {
+            let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
+            if bs.teamId == homeTeamId {
+                homeFOWon = won
+            } else if bs.teamId == awayTeamId {
+                awayFOWon = won
+            }
+        }
+
+        return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
     }
 
     private func buildMatchup(from game: ScoreboardGame, includeFaceoffs: Bool = false) async -> GameMatchup? {
@@ -313,7 +331,7 @@ nonisolated class GameDayService: Sendable {
         var totalFO = 0
 
         if includeFaceoffs && (game.gameState == "live" || game.gameState == "final") {
-            let foStats = await fetchTeamFaceoffStats(gameID: game.gameID, homeTeamId: homeTeamId, awayTeamId: awayTeamId)
+            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID)
             homeFOWon = foStats.homeFOWon
             awayFOWon = foStats.awayFOWon
             totalFO = foStats.total
@@ -366,6 +384,12 @@ nonisolated class GameDayService: Sendable {
         }
 
         let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap)
+        let hasPBPData = tally.totalFaceoffs > 0
+
+        var teamFOStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+        if !hasPBPData {
+            teamFOStats = await fetchTeamFaceoffStatsFromAPI(gameID: gameID)
+        }
 
         var players: [FaceoffPlayer] = []
         for teamStats in teamBoxscores {
@@ -374,20 +398,32 @@ nonisolated class GameDayService: Sendable {
             let teamColor = colorFromHex(teamInfo?.color ?? "#888888")
 
             for p in (teamStats.playerStats ?? []) {
-                let isFO = p.position.lowercased().contains("fo") ||
-                           p.position.lowercased() == "f" ||
-                           p.position.lowercased() == "fogo"
+                let posLower = p.position.lowercased()
+                let isFO = posLower.contains("fo") || posLower == "f" || posLower == "fogo"
                 let gb = Int(p.groundBalls) ?? 0
 
-                let nameKey = normalizeName("\(p.lastName), \(p.firstName)")
-                let altKey = "\(p.lastName) \(p.firstName)".lowercased()
-                let foWon = tally.playerWins[nameKey] ?? tally.playerWins[altKey] ?? 0
-                let foLost = tally.playerLosses[nameKey] ?? tally.playerLosses[altKey] ?? 0
-                let hasFOActivity = foWon > 0 || foLost > 0
+                if hasPBPData {
+                    let nameKey = normalizeName("\(p.lastName), \(p.firstName)")
+                    let altKey = "\(p.lastName) \(p.firstName)".lowercased()
+                    let foWon = tally.playerWins[nameKey] ?? tally.playerWins[altKey] ?? 0
+                    let foLost = tally.playerLosses[nameKey] ?? tally.playerLosses[altKey] ?? 0
+                    let hasFOActivity = foWon > 0 || foLost > 0
+                    let isMidWithHighGB = posLower == "m" && gb >= 5
 
-                let isMidWithHighGB = p.position.lowercased() == "m" && gb >= 5
-
-                if isFO || isMidWithHighGB || hasFOActivity || (p.position.isEmpty && gb >= 5) {
+                    if isFO || isMidWithHighGB || hasFOActivity || (p.position.isEmpty && gb >= 5) {
+                        players.append(FaceoffPlayer(
+                            id: "\(teamStats.teamId)-\(p.number)",
+                            name: formatName(first: p.firstName, last: p.lastName),
+                            number: p.number,
+                            teamName: teamName,
+                            teamColor: teamColor,
+                            groundBalls: gb,
+                            faceoffsWon: foWon,
+                            faceoffsLost: foLost,
+                            position: p.position.uppercased()
+                        ))
+                    }
+                } else if isFO || (posLower == "m" && gb >= 3) || (p.position.isEmpty && gb >= 5) {
                     players.append(FaceoffPlayer(
                         id: "\(teamStats.teamId)-\(p.number)",
                         name: formatName(first: p.firstName, last: p.lastName),
@@ -395,8 +431,8 @@ nonisolated class GameDayService: Sendable {
                         teamName: teamName,
                         teamColor: teamColor,
                         groundBalls: gb,
-                        faceoffsWon: foWon,
-                        faceoffsLost: foLost,
+                        faceoffsWon: 0,
+                        faceoffsLost: 0,
                         position: p.position.uppercased()
                     ))
                 }

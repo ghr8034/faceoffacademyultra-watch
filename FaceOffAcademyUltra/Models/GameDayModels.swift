@@ -80,6 +80,29 @@ nonisolated struct BoxscoreResponse: Codable, Sendable {
     let teamBoxscore: [BoxscoreDetails]?
 }
 
+nonisolated struct TeamStatsResponse: Codable, Sendable {
+    let teams: [TeamStatsTeamInfo]?
+    let teamBoxscore: [TeamStatsBoxscore]?
+}
+
+nonisolated struct TeamStatsTeamInfo: Codable, Sendable {
+    let teamId: String
+    let isHome: Bool
+    let nameShort: String
+    let color: String?
+}
+
+nonisolated struct TeamStatsBoxscore: Codable, Sendable {
+    let teamId: Int
+    let teamStats: TeamLacrosseStats?
+}
+
+nonisolated struct TeamLacrosseStats: Codable, Sendable {
+    let faceoffsWon: String?
+    let faceoffsLost: String?
+    let groundBalls: String?
+}
+
 nonisolated struct PlayByPlayResponse: Codable, Sendable {
     let periods: [PlayByPlayPeriod]?
     let teams: [PlayByPlayTeam]?
