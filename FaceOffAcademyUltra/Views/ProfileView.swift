@@ -215,12 +215,6 @@ struct ProfileView: View {
                     }
                 }
 
-                pickerField(icon: "sportscourt.fill", title: "Position", selection: $position) {
-                    ForEach(positions, id: \.self) { pos in
-                        Text(pos).tag(pos)
-                    }
-                }
-
                 pickerField(icon: "person.2.fill", title: "FOA Coach", selection: $foaCoach) {
                     Text("Select Coach").tag("")
                     ForEach(foaCoaches, id: \.self) { coach in
