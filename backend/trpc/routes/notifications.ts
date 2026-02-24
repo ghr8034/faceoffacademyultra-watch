@@ -161,6 +161,111 @@ export const notificationsRouter = createTRPCRouter({
       };
     }),
 
+  sendToMultipleStates: publicProcedure
+    .input(
+      z.object({
+        states: z.array(z.string().min(2).max(2)).min(1),
+        title: z.string().min(1),
+        body: z.string().min(1),
+        adminKey: z.string().min(1),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const expectedKey = process.env.ADMIN_API_KEY || "foa-admin-2024";
+      if (input.adminKey !== expectedKey) {
+        throw new Error("Unauthorized: Invalid admin key");
+      }
+
+      const targetStates = input.states.map((s) => s.toUpperCase());
+
+      const targetDevices = Array.from(deviceRegistry.values()).filter((d) =>
+        targetStates.includes(d.state)
+      );
+
+      if (targetDevices.length === 0) {
+        return {
+          success: true,
+          sent: 0,
+          total: 0,
+          message: `No registered devices found in selected states`,
+        };
+      }
+
+      const apnsKeyId = process.env.APNS_KEY_ID;
+      const apnsTeamId = process.env.APNS_TEAM_ID;
+      const apnsKey = process.env.APNS_SIGNING_KEY;
+      const bundleId = process.env.BUNDLE_ID || "app.rork.faceoffacademy-clone";
+
+      if (!apnsKeyId || !apnsTeamId || !apnsKey) {
+        return {
+          success: false,
+          sent: 0,
+          total: 0,
+          message:
+            "APNs credentials not configured. Set APNS_KEY_ID, APNS_TEAM_ID, and APNS_SIGNING_KEY environment variables.",
+        };
+      }
+
+      let sentCount = 0;
+      const errors: string[] = [];
+
+      for (const device of targetDevices) {
+        try {
+          const jwt = await generateAPNsJWT(apnsTeamId, apnsKeyId, apnsKey);
+          const payload = {
+            aps: {
+              alert: {
+                title: input.title,
+                body: input.body,
+              },
+              sound: "default",
+              badge: 1,
+            },
+            url: "https://www.thefaceoffacademy.com",
+          };
+
+          const response = await fetch(
+            `https://api.push.apple.com/3/device/${device.deviceToken}`,
+            {
+              method: "POST",
+              headers: {
+                authorization: `bearer ${jwt}`,
+                "apns-topic": bundleId,
+                "apns-push-type": "alert",
+                "apns-priority": "10",
+                "content-type": "application/json",
+              },
+              body: JSON.stringify(payload),
+            }
+          );
+
+          if (response.ok) {
+            sentCount++;
+          } else {
+            const errorBody = await response.text();
+            errors.push(`${device.userEmail}: ${response.status} - ${errorBody}`);
+            if (response.status === 410) {
+              deviceRegistry.delete(device.deviceToken);
+            }
+          }
+        } catch (err) {
+          errors.push(`${device.userEmail}: ${String(err)}`);
+        }
+      }
+
+      const stateLabel = targetStates.length <= 5
+        ? targetStates.join(", ")
+        : `${targetStates.length} states`;
+
+      return {
+        success: true,
+        sent: sentCount,
+        total: targetDevices.length,
+        message: `Sent ${sentCount}/${targetDevices.length} notifications to ${stateLabel}`,
+        errors: errors.length > 0 ? errors : undefined,
+      };
+    }),
+
   getRegisteredStates: publicProcedure.query(() => {
     const stateCounts: Record<string, number> = {};
     for (const device of deviceRegistry.values()) {

@@ -2,8 +2,7 @@ import SwiftUI
 
 struct NotificationAdminView: View {
     let pushService: PushNotificationService
-    @State private var selectedState: String = ""
-    @State private var selectedCity: String = ""
+    @State private var selectedStates: Set<String> = []
     @State private var notificationTitle: String = "FaceOff Academy is Coming!"
     @State private var notificationBody: String = ""
     @State private var adminKey: String = ""
@@ -11,9 +10,8 @@ struct NotificationAdminView: View {
     @State private var resultMessage: String?
     @State private var resultSuccess: Bool = false
     @State private var registeredStates: [String: Int] = [:]
-    @State private var registeredCities: [String: [String: Int]] = [:]
     @State private var isLoadingStates: Bool = false
-    @State private var targetByCity: Bool = false
+    @State private var showStatePicker: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     private let usStates = [
@@ -40,9 +38,20 @@ struct NotificationAdminView: View {
         "WI": "Wisconsin", "WY": "Wyoming"
     ]
 
-    private var citiesForSelectedState: [String: Int] {
-        guard !selectedState.isEmpty else { return [:] }
-        return registeredCities[selectedState] ?? [:]
+    private let regions: [(name: String, icon: String, states: [String])] = [
+        ("Northeast", "building.2.fill", ["CT", "DE", "ME", "MD", "MA", "NH", "NJ", "NY", "PA", "RI", "VT"]),
+        ("Southeast", "sun.max.fill", ["AL", "AR", "FL", "GA", "KY", "LA", "MS", "NC", "SC", "TN", "VA", "WV"]),
+        ("Midwest", "leaf.fill", ["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"]),
+        ("West", "mountain.2.fill", ["AZ", "CA", "CO", "HI", "ID", "MT", "NV", "NM", "OK", "OR", "TX", "UT", "WA", "WY"]),
+        ("Lacrosse Hotbeds", "flame.fill", ["MD", "NY", "NJ", "VA", "CT", "MA", "PA", "NC", "FL", "CO"])
+    ]
+
+    private var totalSelectedDevices: Int {
+        selectedStates.reduce(0) { $0 + (registeredStates[$1] ?? 0) }
+    }
+
+    private var totalRegisteredDevices: Int {
+        registeredStates.values.reduce(0, +)
     }
 
     var body: some View {
@@ -56,11 +65,6 @@ struct NotificationAdminView: View {
                         locationTargetingSection
                         messageSection
                         adminSection
-
-                        if !registeredStates.isEmpty {
-                            registeredDevicesSection
-                        }
-
                         sendButton
 
                         if let _ = resultMessage {
@@ -71,7 +75,7 @@ struct NotificationAdminView: View {
                 }
             }
             .preferredColorScheme(.dark)
-            .navigationTitle("Send Notification")
+            .navigationTitle("Location Announcements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -79,12 +83,12 @@ struct NotificationAdminView: View {
                         .foregroundStyle(FOATheme.gold)
                 }
             }
+            .sheet(isPresented: $showStatePicker) {
+                statePickerSheet
+            }
             .task {
                 isLoadingStates = true
-                async let statesTask = pushService.fetchRegisteredStates()
-                async let citiesTask = pushService.fetchRegisteredCities()
-                registeredStates = await statesTask
-                registeredCities = await citiesTask
+                registeredStates = await pushService.fetchRegisteredStates()
                 isLoadingStates = false
             }
         }
@@ -97,16 +101,16 @@ struct NotificationAdminView: View {
                     .fill(FOATheme.gold.opacity(0.15))
                     .frame(width: 80, height: 80)
 
-                Image(systemName: "megaphone.fill")
+                Image(systemName: "location.fill.viewfinder")
                     .font(.system(size: 32))
                     .foregroundStyle(FOATheme.gold)
             }
 
-            Text("Notify Players by Location")
+            Text("Location Announcements")
                 .font(.title3.bold())
                 .foregroundStyle(.white)
 
-            Text("Send push notifications to FaceOff Academy players by state or city.")
+            Text("Send targeted push notifications to players by state or region for events, sales, and more.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -114,105 +118,163 @@ struct NotificationAdminView: View {
     }
 
     private var locationTargetingSection: some View {
-        VStack(spacing: 4) {
-            sectionHeader("Target Location")
+        VStack(spacing: 12) {
+            sectionHeader("Target Audience", count: totalSelectedDevices)
 
-            HStack(spacing: 12) {
-                Image(systemName: "mappin.and.ellipse")
-                    .foregroundStyle(FOATheme.gold)
-                    .frame(width: 24)
+            quickSelectRow
 
-                Picker("State", selection: $selectedState) {
-                    Text("Select a State").tag("")
-                    ForEach(usStates, id: \.self) { code in
-                        HStack {
-                            Text(stateNames[code] ?? code)
-                            if let count = registeredStates[code] {
-                                Text("(\(count))")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .tag(code)
-                    }
-                }
-                .tint(FOATheme.gold)
+            regionButtons
 
-                Spacer()
-            }
-            .padding(16)
-            .background(FOATheme.cardBackground)
-            .clipShape(.rect(cornerRadius: 12))
-            .onChange(of: selectedState) { _, _ in
-                selectedCity = ""
+            if !selectedStates.isEmpty {
+                selectedStatesChips
             }
 
-            if !selectedState.isEmpty {
-                let stateCount = registeredStates[selectedState] ?? 0
-
+            Button {
+                showStatePicker = true
+            } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "building.2.fill")
+                    Image(systemName: "map.fill")
                         .foregroundStyle(FOATheme.gold)
                         .frame(width: 24)
 
-                    Toggle("Target Specific City", isOn: $targetByCity)
-                        .tint(FOATheme.gold)
-                        .foregroundStyle(.white)
+                    Text(selectedStates.isEmpty ? "Pick States..." : "\(selectedStates.count) state\(selectedStates.count == 1 ? "" : "s") selected")
+                        .foregroundStyle(selectedStates.isEmpty ? Color.secondary : Color.white)
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
                 .padding(16)
                 .background(FOATheme.cardBackground)
                 .clipShape(.rect(cornerRadius: 12))
+            }
 
-                if targetByCity {
-                    if citiesForSelectedState.isEmpty {
-                        HStack(spacing: 8) {
-                            Image(systemName: "info.circle")
-                                .foregroundStyle(.secondary)
-                            Text("No city data available for \(stateNames[selectedState] ?? selectedState). Users need to enable location services.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(FOATheme.cardBackground)
-                        .clipShape(.rect(cornerRadius: 12))
-                    } else {
-                        HStack(spacing: 12) {
-                            Image(systemName: "mappin.circle.fill")
-                                .foregroundStyle(FOATheme.gold)
-                                .frame(width: 24)
-
-                            Picker("City", selection: $selectedCity) {
-                                Text("Select a City").tag("")
-                                ForEach(citiesForSelectedState.sorted(by: { $0.key < $1.key }), id: \.key) { city, count in
-                                    Text("\(city) (\(count))").tag(city)
-                                }
-                            }
-                            .tint(FOATheme.gold)
-
-                            Spacer()
-                        }
-                        .padding(16)
-                        .background(FOATheme.cardBackground)
-                        .clipShape(.rect(cornerRadius: 12))
-                    }
-                }
-
+            if !selectedStates.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "person.2.fill")
                         .font(.caption)
-
-                    if targetByCity && !selectedCity.isEmpty {
-                        let cityCount = citiesForSelectedState[selectedCity] ?? 0
-                        Text("\(cityCount) device\(cityCount == 1 ? "" : "s") in \(selectedCity), \(stateNames[selectedState] ?? selectedState)")
-                            .font(.caption)
-                    } else {
-                        Text("\(stateCount) device\(stateCount == 1 ? "" : "s") in \(stateNames[selectedState] ?? selectedState)")
-                            .font(.caption)
-                    }
+                    Text("\(totalSelectedDevices) device\(totalSelectedDevices == 1 ? "" : "s") across \(selectedStates.count) state\(selectedStates.count == 1 ? "" : "s")")
+                        .font(.caption)
                 }
-                .foregroundStyle(stateCount > 0 ? FOATheme.gold : .secondary)
+                .foregroundStyle(totalSelectedDevices > 0 ? FOATheme.gold : .secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 4)
+            }
+        }
+    }
+
+    private var quickSelectRow: some View {
+        HStack(spacing: 8) {
+            quickActionButton(title: "All States", icon: "globe.americas.fill") {
+                withAnimation(Animation.easeInOut(duration: 0.25)) {
+                    if selectedStates.count == usStates.count {
+                        selectedStates.removeAll()
+                    } else {
+                        selectedStates = Set(usStates)
+                    }
+                }
+            }
+
+            quickActionButton(title: "With Devices", icon: "antenna.radiowaves.left.and.right") {
+                withAnimation(Animation.easeInOut(duration: 0.25)) {
+                    selectedStates = Set(registeredStates.keys)
+                }
+            }
+
+            quickActionButton(title: "Clear", icon: "xmark.circle") {
+                withAnimation(Animation.easeInOut(duration: 0.25)) {
+                    selectedStates.removeAll()
+                }
+            }
+        }
+    }
+
+    private func quickActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.subheadline)
+                Text(title)
+                    .font(.caption2.bold())
+            }
+            .foregroundStyle(FOATheme.gold)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(FOATheme.gold.opacity(0.1))
+            .clipShape(.rect(cornerRadius: 10))
+        }
+    }
+
+    private var regionButtons: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(regions, id: \.name) { region in
+                    let regionSet = Set(region.states)
+                    let isFullySelected = regionSet.isSubset(of: selectedStates)
+
+                    Button {
+                        withAnimation(Animation.easeInOut(duration: 0.25)) {
+                            if isFullySelected {
+                                selectedStates.subtract(regionSet)
+                            } else {
+                                selectedStates.formUnion(regionSet)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: region.icon)
+                                .font(.caption2)
+                            Text(region.name)
+                                .font(.caption.bold())
+
+                            let deviceCount = region.states.reduce(0) { $0 + (registeredStates[$1] ?? 0) }
+                            if deviceCount > 0 {
+                                Text("(\(deviceCount))")
+                                    .font(.caption2)
+                                    .foregroundStyle(isFullySelected ? .black.opacity(0.6) : .secondary)
+                            }
+                        }
+                        .foregroundStyle(isFullySelected ? .black : FOATheme.gold)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(isFullySelected ? FOATheme.gold : FOATheme.cardBackground)
+                        .clipShape(.capsule)
+                    }
+                }
+            }
+        }
+        .contentMargins(.horizontal, 0)
+    }
+
+    private var selectedStatesChips: some View {
+        let sortedStates = selectedStates.sorted()
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 6)], spacing: 6) {
+            ForEach(sortedStates, id: \.self) { state in
+                Button {
+                    withAnimation(Animation.easeInOut(duration: 0.2)) {
+                        _ = selectedStates.remove(state)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(state)
+                            .font(.caption.bold())
+                        if let count = registeredStates[state] {
+                            Text("\(count)")
+                                .font(.caption2)
+                                .foregroundStyle(.black.opacity(0.6))
+                        }
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.black.opacity(0.5))
+                    }
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(FOATheme.gold)
+                    .clipShape(.capsule)
+                }
             }
         }
     }
@@ -252,7 +314,7 @@ struct NotificationAdminView: View {
                 .clipShape(.rect(cornerRadius: 12))
             }
 
-            if !selectedState.isEmpty && !notificationBody.isEmpty {
+            if !selectedStates.isEmpty && !notificationBody.isEmpty {
                 previewCard
             }
         }
@@ -323,75 +385,6 @@ struct NotificationAdminView: View {
         }
     }
 
-    private var registeredDevicesSection: some View {
-        VStack(spacing: 4) {
-            sectionHeader("Registered Devices by State")
-
-            LazyVGrid(columns: [
-                GridItem(.adaptive(minimum: 70), spacing: 8)
-            ], spacing: 8) {
-                ForEach(registeredStates.sorted(by: { $0.key < $1.key }), id: \.key) { state, count in
-                    VStack(spacing: 4) {
-                        Text(state)
-                            .font(.caption.bold())
-                            .foregroundStyle(selectedState == state ? .black : FOATheme.gold)
-                        Text("\(count)")
-                            .font(.caption2)
-                            .foregroundStyle(selectedState == state ? .black.opacity(0.7) : .secondary)
-
-                        if let cities = registeredCities[state], !cities.isEmpty {
-                            Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: 8))
-                                .foregroundStyle(selectedState == state ? .black.opacity(0.5) : FOATheme.gold.opacity(0.5))
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(selectedState == state ? FOATheme.gold : FOATheme.cardBackground)
-                    .clipShape(.rect(cornerRadius: 8))
-                    .onTapGesture {
-                        selectedState = state
-                    }
-                }
-            }
-
-            if !selectedState.isEmpty, let cities = registeredCities[selectedState], !cities.isEmpty {
-                VStack(spacing: 4) {
-                    HStack {
-                        Text("Cities in \(stateNames[selectedState] ?? selectedState)")
-                            .font(.caption.bold())
-                            .foregroundStyle(FOATheme.gold)
-                        Spacer()
-                    }
-                    .padding(.top, 8)
-
-                    ForEach(cities.sorted(by: { $0.value > $1.value }), id: \.key) { city, count in
-                        HStack {
-                            Image(systemName: "mappin")
-                                .font(.caption2)
-                                .foregroundStyle(FOATheme.gold.opacity(0.7))
-                            Text(city)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                            Spacer()
-                            Text("\(count) device\(count == 1 ? "" : "s")")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(selectedCity == city ? FOATheme.gold.opacity(0.15) : FOATheme.cardBackground)
-                        .clipShape(.rect(cornerRadius: 8))
-                        .onTapGesture {
-                            targetByCity = true
-                            selectedCity = city
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     private var sendButton: some View {
         Button {
             Task {
@@ -406,7 +399,7 @@ struct NotificationAdminView: View {
                     Image(systemName: "paperplane.fill")
                         .font(.title3)
                 }
-                Text(isSending ? "Sending..." : "Send Notification")
+                Text(isSending ? "Sending..." : "Send to \(selectedStates.count) State\(selectedStates.count == 1 ? "" : "s")")
                     .font(.headline)
             }
             .foregroundStyle(.black)
@@ -441,37 +434,116 @@ struct NotificationAdminView: View {
     }
 
     private var canSend: Bool {
-        !selectedState.isEmpty && !notificationTitle.isEmpty && !notificationBody.isEmpty && !adminKey.isEmpty
+        !selectedStates.isEmpty && !notificationTitle.isEmpty && !notificationBody.isEmpty && !adminKey.isEmpty
     }
 
     private func sendNotification() async {
         isSending = true
         resultMessage = nil
 
-        let cityTarget = targetByCity ? selectedCity : ""
+        let states = Array(selectedStates)
 
-        let result = await pushService.sendNotificationToState(
-            state: selectedState,
+        let result = await pushService.sendNotificationToMultipleStates(
+            states: states,
             title: notificationTitle,
             body: notificationBody,
-            adminKey: adminKey,
-            city: cityTarget
+            adminKey: adminKey
         )
 
-        withAnimation(.spring(duration: 0.4)) {
+        withAnimation(Animation.easeInOut(duration: 0.35)) {
             resultSuccess = result.success
             resultMessage = result.message
         }
         isSending = false
     }
 
-    private func sectionHeader(_ title: String) -> some View {
+    private func sectionHeader(_ title: String, count: Int? = nil) -> some View {
         HStack {
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)
             Spacer()
+            if let count, count > 0 {
+                Text("\(count) devices")
+                    .font(.caption)
+                    .foregroundStyle(FOATheme.gold)
+            }
         }
         .padding(.bottom, 8)
+    }
+
+    private var statePickerSheet: some View {
+        NavigationStack {
+            ZStack {
+                FOATheme.background.ignoresSafeArea()
+
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+                        ForEach(usStates, id: \.self) { code in
+                            let isSelected = selectedStates.contains(code)
+                            let deviceCount = registeredStates[code] ?? 0
+
+                            Button {
+                                withAnimation(Animation.easeInOut(duration: 0.2)) {
+                                    if isSelected {
+                                        selectedStates.remove(code)
+                                    } else {
+                                        selectedStates.insert(code)
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(isSelected ? FOATheme.gold : .secondary)
+                                        .font(.body)
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(stateNames[code] ?? code)
+                                            .font(.subheadline.bold())
+                                            .foregroundStyle(isSelected ? .white : .secondary)
+                                            .lineLimit(1)
+
+                                        if deviceCount > 0 {
+                                            Text("\(deviceCount) device\(deviceCount == 1 ? "" : "s")")
+                                                .font(.caption2)
+                                                .foregroundStyle(isSelected ? FOATheme.gold : .secondary)
+                                        }
+                                    }
+
+                                    Spacer()
+                                }
+                                .padding(12)
+                                .background(isSelected ? FOATheme.gold.opacity(0.15) : FOATheme.cardBackground)
+                                .clipShape(.rect(cornerRadius: 10))
+                            }
+                        }
+                    }
+                    .padding()
+                }
+            }
+            .preferredColorScheme(.dark)
+            .navigationTitle("Select States")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(selectedStates.count == usStates.count ? "Deselect All" : "Select All") {
+                        withAnimation(Animation.easeInOut(duration: 0.25)) {
+                            if selectedStates.count == usStates.count {
+                                selectedStates.removeAll()
+                            } else {
+                                selectedStates = Set(usStates)
+                            }
+                        }
+                    }
+                    .foregroundStyle(FOATheme.gold)
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { showStatePicker = false }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(FOATheme.gold)
+                }
+            }
+        }
     }
 }

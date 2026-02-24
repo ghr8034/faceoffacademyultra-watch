@@ -133,6 +133,50 @@ class PushNotificationService: NSObject {
         }
     }
 
+    func sendNotificationToMultipleStates(states: [String], title: String, body: String, adminKey: String) async -> NotificationSendResult {
+        guard !baseURL.isEmpty else {
+            return NotificationSendResult(success: false, message: "API URL not configured")
+        }
+
+        let url = URL(string: "\(baseURL)/api/trpc/notifications.sendToMultipleStates")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let notifPayload: [String: Any] = [
+            "states": states.map { $0.uppercased() },
+            "title": title,
+            "body": body,
+            "adminKey": adminKey
+        ]
+
+        let payload: [String: Any] = [
+            "json": notifPayload
+        ]
+
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (data, response) = try await URLSession.shared.data(for: request)
+
+            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let result = json["result"] as? [String: Any],
+                   let resultData = result["data"] as? [String: Any],
+                   let jsonData = resultData["json"] as? [String: Any] {
+                    let sent = jsonData["sent"] as? Int ?? 0
+                    let total = jsonData["total"] as? Int ?? 0
+                    let message = jsonData["message"] as? String ?? "Sent"
+                    return NotificationSendResult(success: true, sent: sent, total: total, message: message)
+                }
+                return NotificationSendResult(success: true, message: "Notification sent")
+            } else {
+                return NotificationSendResult(success: false, message: "Server error")
+            }
+        } catch {
+            return NotificationSendResult(success: false, message: error.localizedDescription)
+        }
+    }
+
     func fetchRegisteredStates() async -> [String: Int] {
         guard !baseURL.isEmpty else { return [:] }
 
