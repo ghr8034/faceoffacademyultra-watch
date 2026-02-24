@@ -21,7 +21,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
     case plunger = "Plunger"
     case rake = "Rake"
     case pushPull = "Thump Punch"
-    case wristStrength = "Wrist Strength"
+    case wristStrength = "R.E.P.S Band Work"
     case bodyPosition = "Stance Optimization"
     case counterMoves = "Counter Moves"
     case exitSpeed = "Exit Variations"
