@@ -278,19 +278,7 @@ struct HomeView: View {
     }
 
     private var bottomControls: some View {
-        HStack(spacing: 16) {
-            Button {
-                showMenu = true
-            } label: {
-                Image(systemName: "ellipsis.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(FOATheme.gold)
-                    .frame(width: 52, height: 52)
-                    .background(FOATheme.cardBackground)
-                    .clipShape(Circle())
-            }
-            .sensoryFeedback(.selection, trigger: showMenu)
-
+        VStack(spacing: 10) {
             Button {
                 let vm = DrillViewModel(audioService: audioService, storageService: storageService, supabaseService: supabaseService, authService: authService)
                 vm.settings = storageService.savedSettings
@@ -300,7 +288,7 @@ struct HomeView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "play.fill")
                         .font(.title3)
-                    Text("Start Face Off")
+                    Text("Start Faceoff")
                         .font(.headline)
                 }
                 .foregroundStyle(.black)
@@ -310,6 +298,23 @@ struct HomeView: View {
                 .clipShape(.capsule)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: showDrill)
+
+            Button {
+                showMenu = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.title3)
+                    Text("Menu")
+                        .font(.headline)
+                }
+                .foregroundStyle(FOATheme.gold)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(FOATheme.cardBackground)
+                .clipShape(.capsule)
+            }
+            .sensoryFeedback(.selection, trigger: showMenu)
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
