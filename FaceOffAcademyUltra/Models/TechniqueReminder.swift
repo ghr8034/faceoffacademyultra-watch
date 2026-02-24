@@ -19,7 +19,7 @@ nonisolated struct TechniqueReminder: Codable, Identifiable, Sendable, Hashable 
 nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
     case clamp = "Clamp"
     case plunger = "Plunger"
-    case rake = "Rake"
+    case rake = "Bottom Rail"
     case pushPull = "Thump Punch"
     case wristStrength = "R.E.P.S Band Work"
     case bodyPosition = "Stance Optimization"
@@ -45,7 +45,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         switch self {
         case .clamp: return "Focus on snapping wrists over the ball"
         case .plunger: return "Drive straight down through the ball"
-        case .rake: return "Quick pull back motion off the whistle"
+        case .rake: return "Rakes variations & RVC"
         case .pushPull: return "True up angles to the ball"
         case .wristStrength: return "R.E.P.S Band work- optimized power & precision"
         case .bodyPosition: return "Balanced feet"
