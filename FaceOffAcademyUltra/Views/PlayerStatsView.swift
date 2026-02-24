@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct PlayerStatsView: View {
     @State private var viewModel = PlayerStatsViewModel()
@@ -393,19 +394,23 @@ private struct ShareableGame: Identifiable {
 private struct SeasonSharePreviewSheet: View {
     let season: Season
     let playerName: String
+    @State private var selectedItems: [PhotosPickerItem] = []
+    @State private var selectedPhotos: [UIImage] = []
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    StatsShareCardView(season: season, playerName: playerName)
+                    StatsShareCardView(season: season, playerName: playerName, photos: selectedPhotos)
                         .padding(.horizontal, 12)
+
+                    photoPickerSection
 
                     VStack(spacing: 12) {
                         if StatsShareService.canShareToInstagramStories {
                             Button {
-                                if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName) {
+                                if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos) {
                                     StatsShareService.shareToInstagramStories(image: image)
                                 }
                             } label: {
@@ -429,7 +434,7 @@ private struct SeasonSharePreviewSheet: View {
                         }
 
                         Button {
-                            if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName) {
+                            if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos) {
                                 StatsShareService.shareImage(image)
                             }
                         } label: {
@@ -459,7 +464,87 @@ private struct SeasonSharePreviewSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
             }
+            .onChange(of: selectedItems) { _, newItems in
+                Task {
+                    var images: [UIImage] = []
+                    for item in newItems {
+                        if let data = try? await item.loadTransferable(type: Data.self),
+                           let uiImage = UIImage(data: data) {
+                            images.append(uiImage)
+                        }
+                    }
+                    selectedPhotos = images
+                }
+            }
         }
+    }
+
+    private var photoPickerSection: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("ADD PHOTOS")
+                    .font(.system(size: 11, weight: .heavy))
+                    .tracking(1)
+                    .foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                Text("\(selectedPhotos.count)/5")
+                    .font(.caption.bold())
+                    .foregroundStyle(FOATheme.gold)
+            }
+
+            if !selectedPhotos.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(selectedPhotos.enumerated()), id: \.offset) { index, photo in
+                            ZStack(alignment: .topTrailing) {
+                                Color.clear
+                                    .frame(width: 72, height: 72)
+                                    .overlay {
+                                        Image(uiImage: photo)
+                                            .resizable()
+                                            .aspectRatio(contentMode: .fill)
+                                            .allowsHitTesting(false)
+                                    }
+                                    .clipShape(.rect(cornerRadius: 10))
+
+                                Button {
+                                    withAnimation(.spring(duration: 0.25)) {
+                                        selectedPhotos.remove(at: index)
+                                        selectedItems.remove(at: index)
+                                    }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 18))
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, .black.opacity(0.6))
+                                }
+                                .offset(x: 4, y: -4)
+                            }
+                        }
+                    }
+                }
+                .contentMargins(.horizontal, 0)
+            }
+
+            PhotosPicker(
+                selection: $selectedItems,
+                maxSelectionCount: 5,
+                matching: .images,
+                photoLibrary: .shared()
+            ) {
+                HStack(spacing: 8) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                    Text(selectedPhotos.isEmpty ? "Choose Photos" : "Change Photos")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(Color.white.opacity(0.1))
+                .clipShape(.rect(cornerRadius: 12))
+            }
+        }
+        .padding(.horizontal, 24)
     }
 }
 
@@ -468,19 +553,23 @@ private struct GameSharePreviewSheet: View {
     let gameNumber: Int
     let seasonYear: Int
     let playerName: String
+    @State private var selectedItems: [PhotosPickerItem] = []
+    @State private var selectedPhotos: [UIImage] = []
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    GameShareCardView(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName)
+                    GameShareCardView(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos)
                         .padding(.horizontal, 12)
+
+                    gamePhotoPickerSection
 
                     VStack(spacing: 12) {
                         if StatsShareService.canShareToInstagramStories {
                             Button {
-                                if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName) {
+                                if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos) {
                                     StatsShareService.shareToInstagramStories(image: image)
                                 }
                             } label: {
@@ -504,7 +593,7 @@ private struct GameSharePreviewSheet: View {
                         }
 
                         Button {
-                            if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName) {
+                            if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos) {
                                 StatsShareService.shareImage(image)
                             }
                         } label: {
@@ -534,6 +623,86 @@ private struct GameSharePreviewSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
             }
+            .onChange(of: selectedItems) { _, newItems in
+                Task {
+                    var images: [UIImage] = []
+                    for item in newItems {
+                        if let data = try? await item.loadTransferable(type: Data.self),
+                           let uiImage = UIImage(data: data) {
+                            images.append(uiImage)
+                        }
+                    }
+                    selectedPhotos = images
+                }
+            }
         }
+    }
+
+    private var gamePhotoPickerSection: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("ADD PHOTOS")
+                    .font(.system(size: 11, weight: .heavy))
+                    .tracking(1)
+                    .foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                Text("\(selectedPhotos.count)/5")
+                    .font(.caption.bold())
+                    .foregroundStyle(FOATheme.gold)
+            }
+
+            if !selectedPhotos.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(selectedPhotos.enumerated()), id: \.offset) { index, photo in
+                            ZStack(alignment: .topTrailing) {
+                                Color.clear
+                                    .frame(width: 72, height: 72)
+                                    .overlay {
+                                        Image(uiImage: photo)
+                                            .resizable()
+                                            .aspectRatio(contentMode: .fill)
+                                            .allowsHitTesting(false)
+                                    }
+                                    .clipShape(.rect(cornerRadius: 10))
+
+                                Button {
+                                    withAnimation(.spring(duration: 0.25)) {
+                                        selectedPhotos.remove(at: index)
+                                        selectedItems.remove(at: index)
+                                    }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 18))
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, .black.opacity(0.6))
+                                }
+                                .offset(x: 4, y: -4)
+                            }
+                        }
+                    }
+                }
+                .contentMargins(.horizontal, 0)
+            }
+
+            PhotosPicker(
+                selection: $selectedItems,
+                maxSelectionCount: 5,
+                matching: .images,
+                photoLibrary: .shared()
+            ) {
+                HStack(spacing: 8) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                    Text(selectedPhotos.isEmpty ? "Choose Photos" : "Change Photos")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(Color.white.opacity(0.1))
+                .clipShape(.rect(cornerRadius: 12))
+            }
+        }
+        .padding(.horizontal, 24)
     }
 }

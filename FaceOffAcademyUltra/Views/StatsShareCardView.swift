@@ -3,10 +3,14 @@ import SwiftUI
 struct StatsShareCardView: View {
     let season: Season
     let playerName: String
+    var photos: [UIImage] = []
 
     var body: some View {
         VStack(spacing: 0) {
             headerSection
+            if !photos.isEmpty {
+                photoStrip
+            }
             statsGrid
             footerSection
         }
@@ -93,6 +97,25 @@ struct StatsShareCardView: View {
         .padding(.top, 4)
     }
 
+    private var photoStrip: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(photos.enumerated()), id: \.offset) { _, photo in
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: photos.count == 1 ? 200.0 : 140.0)
+                    .overlay {
+                        Image(uiImage: photo)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .allowsHitTesting(false)
+                    }
+                    .clipShape(.rect(cornerRadius: 8))
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 12)
+    }
+
     private var statsGrid: some View {
         VStack(spacing: 1) {
             HStack(spacing: 1) {
@@ -157,6 +180,7 @@ struct GameShareCardView: View {
     let gameNumber: Int
     let seasonYear: Int
     let playerName: String
+    var photos: [UIImage] = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -220,6 +244,25 @@ struct GameShareCardView: View {
             }
             .padding(24)
             .padding(.top, 4)
+
+            if !photos.isEmpty {
+                HStack(spacing: 3) {
+                    ForEach(Array(photos.enumerated()), id: \.offset) { _, photo in
+                        Color.clear
+                            .frame(maxWidth: .infinity)
+                            .frame(height: photos.count == 1 ? 200.0 : 140.0)
+                            .overlay {
+                                Image(uiImage: photo)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .allowsHitTesting(false)
+                            }
+                            .clipShape(.rect(cornerRadius: 8))
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
+            }
 
             HStack(spacing: 1) {
                 gameStatBlock(value: "\(game.faceoffsWon)/\(game.faceoffAttempts)", label: "FO")

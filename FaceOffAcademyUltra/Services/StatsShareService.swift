@@ -3,15 +3,15 @@ import SwiftUI
 @MainActor
 struct StatsShareService {
 
-    static func renderSeasonCard(season: Season, playerName: String) -> UIImage? {
-        let view = StatsShareCardView(season: season, playerName: playerName)
+    static func renderSeasonCard(season: Season, playerName: String, photos: [UIImage] = []) -> UIImage? {
+        let view = StatsShareCardView(season: season, playerName: playerName, photos: photos)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3
         return renderer.uiImage
     }
 
-    static func renderGameCard(game: GameLog, gameNumber: Int, seasonYear: Int, playerName: String) -> UIImage? {
-        let view = GameShareCardView(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName)
+    static func renderGameCard(game: GameLog, gameNumber: Int, seasonYear: Int, playerName: String, photos: [UIImage] = []) -> UIImage? {
+        let view = GameShareCardView(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: photos)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3
         return renderer.uiImage

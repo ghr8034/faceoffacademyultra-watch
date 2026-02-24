@@ -518,6 +518,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose photos to include on your stats share card";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -555,6 +556,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose photos to include on your stats share card";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
