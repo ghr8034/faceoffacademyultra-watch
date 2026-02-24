@@ -47,7 +47,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .plunger: return "Drive straight down through the ball"
         case .rake: return "Quick pull back motion off the whistle"
         case .pushPull: return "Read your opponent and react"
-        case .wristStrength: return "Strong wrists control the X"
+        case .wristStrength: return "R.E.P.S Band work- optimized power & precision"
         case .bodyPosition: return "Balanced feet"
         case .counterMoves: return "Failing to prepare is preparing to fail"
         case .exitSpeed: return "Become UNcounterable"
