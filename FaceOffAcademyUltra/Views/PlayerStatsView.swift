@@ -396,6 +396,8 @@ private struct SeasonSharePreviewSheet: View {
     let playerName: String
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var selectedPhotos: [UIImage] = []
+    @State private var shareError: ShareError? = nil
+    @State private var isRendering: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -410,8 +412,13 @@ private struct SeasonSharePreviewSheet: View {
                     VStack(spacing: 12) {
                         if StatsShareService.canShareToInstagramStories {
                             Button {
-                                if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos) {
-                                    StatsShareService.shareToInstagramStories(image: image)
+                                do {
+                                    let image = try StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos)
+                                    try StatsShareService.shareToInstagramStories(image: image)
+                                } catch let error as ShareError {
+                                    shareError = error
+                                } catch {
+                                    shareError = .renderFailed
                                 }
                             } label: {
                                 HStack(spacing: 8) {
@@ -434,8 +441,13 @@ private struct SeasonSharePreviewSheet: View {
                         }
 
                         Button {
-                            if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos) {
-                                StatsShareService.shareImage(image)
+                            do {
+                                let image = try StatsShareService.renderSeasonCard(season: season, playerName: playerName, photos: selectedPhotos)
+                                try StatsShareService.shareImage(image)
+                            } catch let error as ShareError {
+                                shareError = error
+                            } catch {
+                                shareError = .renderFailed
                             }
                         } label: {
                             HStack(spacing: 8) {
@@ -464,16 +476,20 @@ private struct SeasonSharePreviewSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
             }
+            .alert(item: $shareError) { error in
+                Alert(
+                    title: Text("Share Error"),
+                    message: Text(error.errorDescription ?? "Something went wrong."),
+                    dismissButton: .default(Text("OK"))
+                )
+            }
             .onChange(of: selectedItems) { _, newItems in
                 Task {
-                    var images: [UIImage] = []
-                    for item in newItems {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let uiImage = UIImage(data: data) {
-                            images.append(uiImage)
-                        }
+                    let result = await StatsShareService.loadPhotos(from: newItems)
+                    selectedPhotos = result.images
+                    if result.hadErrors {
+                        shareError = .photoLoadFailed
                     }
-                    selectedPhotos = images
                 }
             }
         }
@@ -555,6 +571,7 @@ private struct GameSharePreviewSheet: View {
     let playerName: String
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var selectedPhotos: [UIImage] = []
+    @State private var shareError: ShareError? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -569,8 +586,13 @@ private struct GameSharePreviewSheet: View {
                     VStack(spacing: 12) {
                         if StatsShareService.canShareToInstagramStories {
                             Button {
-                                if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos) {
-                                    StatsShareService.shareToInstagramStories(image: image)
+                                do {
+                                    let image = try StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos)
+                                    try StatsShareService.shareToInstagramStories(image: image)
+                                } catch let error as ShareError {
+                                    shareError = error
+                                } catch {
+                                    shareError = .renderFailed
                                 }
                             } label: {
                                 HStack(spacing: 8) {
@@ -593,8 +615,13 @@ private struct GameSharePreviewSheet: View {
                         }
 
                         Button {
-                            if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos) {
-                                StatsShareService.shareImage(image)
+                            do {
+                                let image = try StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName, photos: selectedPhotos)
+                                try StatsShareService.shareImage(image)
+                            } catch let error as ShareError {
+                                shareError = error
+                            } catch {
+                                shareError = .renderFailed
                             }
                         } label: {
                             HStack(spacing: 8) {
@@ -623,16 +650,20 @@ private struct GameSharePreviewSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
             }
+            .alert(item: $shareError) { error in
+                Alert(
+                    title: Text("Share Error"),
+                    message: Text(error.errorDescription ?? "Something went wrong."),
+                    dismissButton: .default(Text("OK"))
+                )
+            }
             .onChange(of: selectedItems) { _, newItems in
                 Task {
-                    var images: [UIImage] = []
-                    for item in newItems {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let uiImage = UIImage(data: data) {
-                            images.append(uiImage)
-                        }
+                    let result = await StatsShareService.loadPhotos(from: newItems)
+                    selectedPhotos = result.images
+                    if result.hadErrors {
+                        shareError = .photoLoadFailed
                     }
-                    selectedPhotos = images
                 }
             }
         }
