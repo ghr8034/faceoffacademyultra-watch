@@ -17,6 +17,7 @@ class GameDayViewModel {
     var selectedDivision: NCAADivision = .d1
 
     private let service = GameDayService()
+    private let espnService = ESPNScoreService()
     private var refreshTask: Task<Void, Never>?
     private var faceoffTask: Task<Void, Never>?
     private var matchupCache: [String: [GameMatchup]] = [:]
@@ -123,7 +124,7 @@ class GameDayViewModel {
 
         do {
             let dateToFetch = isToday ? nil : selectedDate
-            let results = try await service.fetchMatchups(for: dateToFetch, division: selectedDivision, includeFaceoffs: false)
+            let results = try await fetchMergedMatchups(for: dateToFetch)
             matchups = results
             lastUpdated = Date()
             isLoading = false
@@ -226,5 +227,113 @@ class GameDayViewModel {
         clearSelection()
         matchups = []
         Task { await loadMatchups() }
+    }
+
+    private func fetchMergedMatchups(for date: Date?) async throws -> [GameMatchup] {
+        if selectedDivision != .d1 {
+            return try await service.fetchMatchups(for: date, division: selectedDivision, includeFaceoffs: false)
+        }
+
+        async let espnTask = espnService.fetchScoreboard(for: date)
+        async let ncaaTask: [GameMatchup]? = try? await service.fetchMatchups(for: date, division: selectedDivision, includeFaceoffs: false)
+
+        var espnGames: [GameMatchup]
+        do {
+            espnGames = try await espnTask
+        } catch {
+            let ncaaResult = await ncaaTask
+            if let ncaaResult, !ncaaResult.isEmpty {
+                return ncaaResult
+            }
+            throw error
+        }
+
+        let ncaaGames = await ncaaTask ?? []
+
+        var merged: [GameMatchup] = []
+        var usedESPNIds: Set<String> = []
+
+        for ncaaGame in ncaaGames {
+            if let espnMatch = findESPNMatch(for: ncaaGame, in: espnGames) {
+                usedESPNIds.insert(espnMatch.id)
+                merged.append(GameMatchup(
+                    id: ncaaGame.id,
+                    homeTeam: ncaaGame.homeTeam,
+                    awayTeam: ncaaGame.awayTeam,
+                    homeScore: espnMatch.homeScore.isEmpty ? ncaaGame.homeScore : espnMatch.homeScore,
+                    awayScore: espnMatch.awayScore.isEmpty ? ncaaGame.awayScore : espnMatch.awayScore,
+                    homeColor: ncaaGame.homeColor,
+                    awayColor: ncaaGame.awayColor,
+                    homeRecord: ncaaGame.homeRecord.isEmpty ? espnMatch.homeRecord : ncaaGame.homeRecord,
+                    awayRecord: ncaaGame.awayRecord.isEmpty ? espnMatch.awayRecord : ncaaGame.awayRecord,
+                    homeRank: ncaaGame.homeRank.isEmpty ? espnMatch.homeRank : ncaaGame.homeRank,
+                    awayRank: ncaaGame.awayRank.isEmpty ? espnMatch.awayRank : ncaaGame.awayRank,
+                    gameState: bestGameState(ncaa: ncaaGame.gameState, espn: espnMatch.gameState),
+                    startTime: ncaaGame.startTime,
+                    currentPeriod: espnMatch.currentPeriod.isEmpty ? ncaaGame.currentPeriod : espnMatch.currentPeriod,
+                    contestClock: espnMatch.contestClock.isEmpty ? ncaaGame.contestClock : espnMatch.contestClock,
+                    finalMessage: espnMatch.finalMessage.isEmpty ? ncaaGame.finalMessage : espnMatch.finalMessage,
+                    homeConference: ncaaGame.homeConference,
+                    awayConference: ncaaGame.awayConference,
+                    homeFaceoffsWon: ncaaGame.homeFaceoffsWon,
+                    awayFaceoffsWon: ncaaGame.awayFaceoffsWon,
+                    totalFaceoffs: ncaaGame.totalFaceoffs
+                ))
+            } else {
+                merged.append(ncaaGame)
+            }
+        }
+
+        for espnGame in espnGames where !usedESPNIds.contains(espnGame.id) {
+            let alreadyInMerged = merged.contains { matchTeamNames($0, espnGame) }
+            if !alreadyInMerged {
+                merged.append(espnGame)
+            }
+        }
+
+        if merged.isEmpty && !espnGames.isEmpty {
+            return espnGames.sorted { lhs, rhs in
+                let order: [String: Int] = ["live": 0, "final": 1, "pre": 2]
+                let lOrder = order[lhs.gameState] ?? 3
+                let rOrder = order[rhs.gameState] ?? 3
+                if lOrder != rOrder { return lOrder < rOrder }
+                return lhs.startTime < rhs.startTime
+            }
+        }
+
+        return merged.sorted { lhs, rhs in
+            let order: [String: Int] = ["live": 0, "final": 1, "pre": 2]
+            let lOrder = order[lhs.gameState] ?? 3
+            let rOrder = order[rhs.gameState] ?? 3
+            if lOrder != rOrder { return lOrder < rOrder }
+            return lhs.startTime < rhs.startTime
+        }
+    }
+
+    private func findESPNMatch(for ncaaGame: GameMatchup, in espnGames: [GameMatchup]) -> GameMatchup? {
+        espnGames.first { matchTeamNames($0, ncaaGame) }
+    }
+
+    private func matchTeamNames(_ a: GameMatchup, _ b: GameMatchup) -> Bool {
+        let aHome = normalizeTeam(a.homeTeam)
+        let bHome = normalizeTeam(b.homeTeam)
+        let aAway = normalizeTeam(a.awayTeam)
+        let bAway = normalizeTeam(b.awayTeam)
+        return (aHome == bHome && aAway == bAway) ||
+               (aHome == bAway && aAway == bHome)
+    }
+
+    private func normalizeTeam(_ name: String) -> String {
+        name.lowercased()
+            .replacingOccurrences(of: "st.", with: "saint")
+            .replacingOccurrences(of: "st ", with: "saint ")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    private func bestGameState(ncaa: String, espn: String) -> String {
+        let priority = ["live": 0, "final": 1, "pre": 2]
+        let ncaaPri = priority[ncaa] ?? 3
+        let espnPri = priority[espn] ?? 3
+        return ncaaPri <= espnPri ? ncaa : espn
     }
 }
