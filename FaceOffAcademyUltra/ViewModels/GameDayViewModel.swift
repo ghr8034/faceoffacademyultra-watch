@@ -9,6 +9,7 @@ class GameDayViewModel {
     var faceoffPlayers: [FaceoffPlayer] = []
     var isLoading: Bool = false
     var isLoadingFaceoff: Bool = false
+    var faceoffUnavailableReason: String?
     var isLoadingRecent: Bool = false
     var errorMessage: String?
     var lastUpdated: Date?
@@ -149,6 +150,7 @@ class GameDayViewModel {
     }
 
     func loadFaceoffPlayers(for game: GameMatchup) async {
+        faceoffUnavailableReason = nil
         let ncaaId: String?
         if let existing = game.ncaaGameID, !existing.isEmpty {
             ncaaId = existing
@@ -156,10 +158,23 @@ class GameDayViewModel {
             ncaaId = await findNCAAGameID(for: game)
         }
         guard let ncaaId, !ncaaId.isEmpty else {
+            if game.isLive || game.isFinal {
+                faceoffUnavailableReason = "NCAA game data not linked"
+            }
             isLoadingFaceoff = false
             return
         }
         isLoadingFaceoff = true
+
+        let detail = try? await service.fetchGameDetail(gameID: ncaaId)
+        let hasStats = detail?.hasBoxscore == true || detail?.hasTeamStats == true
+
+        if !hasStats && (game.isLive || game.isFinal) {
+            faceoffUnavailableReason = "NCAA stats are delayed for this game. They may appear shortly."
+            isLoadingFaceoff = false
+            return
+        }
+
         faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil)
         if faceoffPlayers.isEmpty && (game.isLive || game.isFinal) {
             let foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
@@ -236,6 +251,7 @@ class GameDayViewModel {
     func clearSelection() {
         selectedGame = nil
         faceoffPlayers = []
+        faceoffUnavailableReason = nil
     }
 
     func loadRecentResults() async {

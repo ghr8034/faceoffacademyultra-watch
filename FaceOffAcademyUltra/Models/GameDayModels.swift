@@ -51,6 +51,7 @@ nonisolated struct ContestDetail: Codable, Sendable {
     let startTime: String?
     let startTimeEpoch: Int?
     let hasBoxscore: Bool?
+    let hasTeamStats: Bool?
     let teams: [ContestTeam]?
     let linescores: [LineScore]?
 }

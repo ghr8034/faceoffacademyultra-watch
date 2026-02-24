@@ -214,15 +214,39 @@ struct GameDayView: View {
 
             if viewModel.faceoffPlayers.isEmpty && !viewModel.isLoadingFaceoff {
                 VStack(spacing: 8) {
-                    Image(systemName: "sportscourt")
-                        .font(.title2)
-                        .foregroundStyle(.white.opacity(0.3))
-                    Text("Face-off stats not yet available")
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.4))
-                    Text("Stats appear once the game begins")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.25))
+                    if let reason = viewModel.faceoffUnavailableReason {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.title2)
+                            .foregroundStyle(FOATheme.gold.opacity(0.6))
+                        Text(reason)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .multilineTextAlignment(.center)
+                        Button {
+                            if let game = viewModel.selectedGame {
+                                Task { await viewModel.loadFaceoffPlayers(for: game) }
+                            }
+                        } label: {
+                            Text("Retry")
+                                .font(.caption.bold())
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 6)
+                                .background(FOATheme.gold)
+                                .clipShape(.capsule)
+                        }
+                        .padding(.top, 4)
+                    } else {
+                        Image(systemName: "sportscourt")
+                            .font(.title2)
+                            .foregroundStyle(.white.opacity(0.3))
+                        Text("Face-off stats not yet available")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.4))
+                        Text("Stats appear once the game begins")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.25))
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
