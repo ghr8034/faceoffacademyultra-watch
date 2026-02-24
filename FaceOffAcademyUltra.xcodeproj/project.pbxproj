@@ -64,6 +64,13 @@
 			);
 			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
 		};
+		XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -71,6 +78,9 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = FaceOffAcademyUltra;
 			sourceTree = "<group>";
+			exceptions = (
+				XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
 		};
 		105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -503,6 +513,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
@@ -540,6 +551,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";

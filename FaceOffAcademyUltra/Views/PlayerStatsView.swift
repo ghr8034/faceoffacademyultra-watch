@@ -6,7 +6,17 @@ struct PlayerStatsView: View {
     @State private var showAddSeason: Bool = false
     @State private var editingGame: GameLog? = nil
     @State private var newSeasonYear: Int = Calendar.current.component(.year, from: Date())
+    @State private var showSharePreview: Bool = false
+    @State private var shareGameCard: (game: GameLog, number: Int)? = nil
+    @State private var playerName: String = UserDefaults.standard.string(forKey: "playerShareName") ?? ""
+    @State private var showNamePrompt: Bool = false
+    @State private var pendingShareAction: ShareAction? = nil
     @Environment(\.dismiss) private var dismiss
+
+    private enum ShareAction {
+        case season
+        case game(GameLog, Int)
+    }
 
     var body: some View {
         NavigationStack {
@@ -33,17 +43,28 @@ struct PlayerStatsView: View {
                         .foregroundStyle(FOATheme.gold)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { showAddGame = true } label: {
-                            Label("Log Game", systemImage: "plus.circle")
+                    HStack(spacing: 16) {
+                        if viewModel.currentSeason != nil {
+                            Button {
+                                initiateShare(.season)
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(FOATheme.gold)
+                            }
                         }
-                        Button { showAddSeason = true } label: {
-                            Label("Add Season", systemImage: "calendar.badge.plus")
+                        Menu {
+                            Button { showAddGame = true } label: {
+                                Label("Log Game", systemImage: "plus.circle")
+                            }
+                            Button { showAddSeason = true } label: {
+                                Label("Add Season", systemImage: "calendar.badge.plus")
+                            }
+                        } label: {
+                            Image(systemName: "plus")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(FOATheme.gold)
                         }
-                    } label: {
-                        Image(systemName: "plus")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(FOATheme.gold)
                     }
                 }
             }
@@ -65,6 +86,53 @@ struct PlayerStatsView: View {
             } message: {
                 Text("Enter the season year")
             }
+            .alert("Your Name", isPresented: $showNamePrompt) {
+                TextField("Player Name", text: $playerName)
+                Button("Share") {
+                    UserDefaults.standard.set(playerName, forKey: "playerShareName")
+                    if let action = pendingShareAction {
+                        executeShare(action)
+                    }
+                    pendingShareAction = nil
+                }
+                Button("Cancel", role: .cancel) { pendingShareAction = nil }
+            } message: {
+                Text("Enter your name for the stats card")
+            }
+            .sheet(isPresented: $showSharePreview) {
+                if let season = viewModel.currentSeason {
+                    SeasonSharePreviewSheet(season: season, playerName: playerName)
+                }
+            }
+            .sheet(item: Binding(
+                get: { shareGameCard.map { ShareableGame(game: $0.game, number: $0.number) } },
+                set: { if $0 == nil { shareGameCard = nil } }
+            )) { item in
+                GameSharePreviewSheet(
+                    game: item.game,
+                    gameNumber: item.number,
+                    seasonYear: viewModel.currentSeason?.year ?? 2025,
+                    playerName: playerName
+                )
+            }
+        }
+    }
+
+    private func initiateShare(_ action: ShareAction) {
+        if playerName.isEmpty {
+            pendingShareAction = action
+            showNamePrompt = true
+        } else {
+            executeShare(action)
+        }
+    }
+
+    private func executeShare(_ action: ShareAction) {
+        switch action {
+        case .season:
+            showSharePreview = true
+        case .game(let game, let number):
+            shareGameCard = (game, number)
         }
     }
 
@@ -215,6 +283,11 @@ struct PlayerStatsView: View {
                 ForEach(Array(season.games.enumerated()), id: \.element.id) { gameIndex, game in
                     gameRow(game, gameNumber: season.games.count - gameIndex)
                         .contextMenu {
+                            Button {
+                                initiateShare(.game(game, season.games.count - gameIndex))
+                            } label: {
+                                Label("Share Stats", systemImage: "square.and.arrow.up")
+                            }
                             Button { editingGame = game } label: {
                                 Label("Edit", systemImage: "pencil")
                             }
@@ -308,5 +381,159 @@ struct PlayerStatsView: View {
         if pct >= 50 { return FOATheme.gold }
         if pct >= 40 { return .orange }
         return .red
+    }
+}
+
+private struct ShareableGame: Identifiable {
+    let id = UUID()
+    let game: GameLog
+    let number: Int
+}
+
+private struct SeasonSharePreviewSheet: View {
+    let season: Season
+    let playerName: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    StatsShareCardView(season: season, playerName: playerName)
+                        .padding(.horizontal, 12)
+
+                    VStack(spacing: 12) {
+                        if StatsShareService.canShareToInstagramStories {
+                            Button {
+                                if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName) {
+                                    StatsShareService.shareToInstagramStories(image: image)
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "camera.fill")
+                                    Text("Share to Instagram Stories")
+                                }
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    LinearGradient(
+                                        colors: [.purple, .pink, .orange],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .clipShape(.rect(cornerRadius: 14))
+                            }
+                        }
+
+                        Button {
+                            if let image = StatsShareService.renderSeasonCard(season: season, playerName: playerName) {
+                                StatsShareService.shareImage(image)
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "square.and.arrow.up")
+                                Text("Share")
+                            }
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(FOATheme.gold)
+                            .clipShape(.rect(cornerRadius: 14))
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                }
+                .padding(.vertical, 16)
+            }
+            .background(FOATheme.background)
+            .preferredColorScheme(.dark)
+            .navigationTitle("Share Season Stats")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .foregroundStyle(FOATheme.gold)
+                }
+            }
+        }
+    }
+}
+
+private struct GameSharePreviewSheet: View {
+    let game: GameLog
+    let gameNumber: Int
+    let seasonYear: Int
+    let playerName: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    GameShareCardView(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName)
+                        .padding(.horizontal, 12)
+
+                    VStack(spacing: 12) {
+                        if StatsShareService.canShareToInstagramStories {
+                            Button {
+                                if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName) {
+                                    StatsShareService.shareToInstagramStories(image: image)
+                                }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "camera.fill")
+                                    Text("Share to Instagram Stories")
+                                }
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    LinearGradient(
+                                        colors: [.purple, .pink, .orange],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .clipShape(.rect(cornerRadius: 14))
+                            }
+                        }
+
+                        Button {
+                            if let image = StatsShareService.renderGameCard(game: game, gameNumber: gameNumber, seasonYear: seasonYear, playerName: playerName) {
+                                StatsShareService.shareImage(image)
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "square.and.arrow.up")
+                                Text("Share")
+                            }
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(FOATheme.gold)
+                            .clipShape(.rect(cornerRadius: 14))
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                }
+                .padding(.vertical, 16)
+            }
+            .background(FOATheme.background)
+            .preferredColorScheme(.dark)
+            .navigationTitle("Share Game Stats")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .foregroundStyle(FOATheme.gold)
+                }
+            }
+        }
     }
 }
