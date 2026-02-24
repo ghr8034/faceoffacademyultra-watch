@@ -4,18 +4,17 @@ struct LeaderboardView: View {
     let supabaseService: SupabaseService
     @State private var selectedFilter: LeaderboardFilter = .reps
     @State private var stateFilter: String = ""
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ZStack {
                 FOATheme.background.ignoresSafeArea()
 
-                if supabaseService.isLoading {
+                if supabaseService.isLoading && supabaseService.leaderboard.isEmpty {
                     ProgressView()
                         .tint(FOATheme.gold)
                         .scaleEffect(1.2)
-                } else if filteredEntries.isEmpty {
+                } else if filteredEntries.isEmpty && !supabaseService.isLoading {
                     emptyState
                 } else {
                     ScrollView {
@@ -26,17 +25,14 @@ struct LeaderboardView: View {
                         }
                         .padding()
                     }
+                    .refreshable {
+                        await supabaseService.fetchLeaderboard()
+                    }
                 }
             }
             .preferredColorScheme(.dark)
             .navigationTitle("Leaderboard")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .foregroundStyle(FOATheme.gold)
-                }
-            }
             .task {
                 await supabaseService.fetchLeaderboard()
             }
@@ -58,6 +54,7 @@ struct LeaderboardView: View {
                             .background(selectedFilter == filter ? FOATheme.gold : FOATheme.cardBackground)
                             .clipShape(.capsule)
                     }
+                    .sensoryFeedback(.selection, trigger: selectedFilter)
                 }
             }
 
@@ -201,6 +198,20 @@ struct LeaderboardView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            Button {
+                Task { await supabaseService.fetchLeaderboard() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.clockwise")
+                    Text("Refresh")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(.black)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(FOATheme.gold)
+                .clipShape(.capsule)
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @Observable
 @MainActor
@@ -10,6 +11,7 @@ class StorageService {
     private let sessionsKey = "drillSessions"
     private let profileKey = "userProfile"
     private let settingsKey = "drillSettings"
+    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
 
     init() {
         loadAll()
@@ -28,6 +30,7 @@ class StorageService {
            let decoded = try? JSONDecoder().decode(DrillSettings.self, from: data) {
             savedSettings = decoded
         }
+        syncWidget()
     }
 
     func saveSession(_ session: DrillSession) {
@@ -36,6 +39,7 @@ class StorageService {
         profile.totalPracticeMinutes += session.durationSeconds / 60.0
         persistSessions()
         persistProfile()
+        syncWidget()
     }
 
     func saveSettings(_ settings: DrillSettings) {
@@ -65,5 +69,15 @@ class StorageService {
         if let data = try? JSONEncoder().encode(profile) {
             UserDefaults.standard.set(data, forKey: profileKey)
         }
+    }
+
+    private func syncWidget() {
+        let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        let weekSessions = sessions.filter { $0.date > weekAgo }.count
+        shared?.set(profile.totalReps, forKey: "widget_totalReps")
+        shared?.set(Int(profile.totalPracticeMinutes), forKey: "widget_totalMinutes")
+        shared?.set(sessions.count, forKey: "widget_totalSessions")
+        shared?.set(weekSessions, forKey: "widget_weekSessions")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

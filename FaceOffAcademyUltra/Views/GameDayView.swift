@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct GameDayView: View {
-    @Environment(\.dismiss) private var dismiss
     @State private var viewModel = GameDayViewModel()
 
     var body: some View {
@@ -21,10 +20,6 @@ struct GameDayView: View {
             .navigationTitle("Game Day")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
-                        .foregroundStyle(FOATheme.gold)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         ForEach(NCAADivision.allCases, id: \.self) { division in

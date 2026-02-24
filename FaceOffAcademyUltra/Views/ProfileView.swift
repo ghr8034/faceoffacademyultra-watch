@@ -20,7 +20,7 @@ struct ProfileView: View {
     @State private var showSignOutConfirmation: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
-    @Environment(\.dismiss) private var dismiss
+    @State private var savedTrigger: Bool = false
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
@@ -69,19 +69,15 @@ struct ProfileView: View {
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                        .foregroundStyle(FOATheme.gold)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         saveProfile()
-                        dismiss()
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(FOATheme.gold)
                 }
             }
+            .sensoryFeedback(.success, trigger: savedTrigger)
             .onAppear {
                 let profile = storageService.profile
                 name = profile.name
@@ -101,10 +97,7 @@ struct ProfileView: View {
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        authService.signOut()
-                    }
+                    authService.signOut()
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
@@ -387,6 +380,7 @@ struct ProfileView: View {
         profile.highlightLinks = highlightLinks
         profile.photoData = playerPhotoData
         storageService.saveProfile(profile)
+        savedTrigger.toggle()
 
         Task {
             await supabaseService.syncPlayerProfile(

@@ -5,20 +5,22 @@ struct HomeView: View {
     let storageService: StorageService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
-    @State private var audioService = AudioService()
-    @State private var showSettings = false
-    @State private var showDrill = false
-    @State private var showHistory = false
-    @State private var showProfile = false
-    @State private var showNotificationAdmin = false
-    @State private var showLeaderboard = false
-    @State private var showAdminDashboard = false
-    @State private var showStore = false
-    @State private var showFOAPlus = false
-    @State private var showGameDay = false
-    @State private var showMenu = false
-    @State private var showPlayerStats = false
+    let audioService: AudioService
+    @State private var showSettings: Bool = false
+    @State private var showDrill: Bool = false
+    @State private var showHistory: Bool = false
+    @State private var showNotificationAdmin: Bool = false
+    @State private var showAdminDashboard: Bool = false
+    @State private var showStore: Bool = false
+    @State private var showFOAPlus: Bool = false
+    @State private var showMenu: Bool = false
+    @State private var showPlayerStats: Bool = false
     @State private var drillViewModel: DrillViewModel?
+    @State private var pendingDestination: MenuDestination? = nil
+
+    nonisolated enum MenuDestination: Sendable {
+        case playerStats, store, foaPlus, settings, adminDashboard
+    }
 
     var body: some View {
         NavigationStack {
@@ -57,14 +59,8 @@ struct HomeView: View {
             .sheet(isPresented: $showHistory) {
                 HistoryView(storageService: storageService)
             }
-            .sheet(isPresented: $showProfile) {
-                ProfileView(storageService: storageService, authService: authService, pushService: pushService, supabaseService: supabaseService)
-            }
             .sheet(isPresented: $showNotificationAdmin) {
                 NotificationAdminView(pushService: pushService)
-            }
-            .sheet(isPresented: $showLeaderboard) {
-                LeaderboardView(supabaseService: supabaseService)
             }
             .sheet(isPresented: $showAdminDashboard) {
                 AdminDashboardView(supabaseService: supabaseService, pushService: pushService)
@@ -75,9 +71,6 @@ struct HomeView: View {
             .sheet(isPresented: $showFOAPlus) {
                 FOAPlusWebView()
             }
-            .sheet(isPresented: $showGameDay) {
-                GameDayView()
-            }
             .sheet(isPresented: $showPlayerStats) {
                 PlayerStatsView()
             }
@@ -86,14 +79,16 @@ struct HomeView: View {
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
             }
-            .task {
-                await pushService.requestPermission()
-                let state = storageService.profile.state
-                if !state.isEmpty {
-                    await pushService.registerDeviceWithBackend(
-                        email: authService.currentUserEmail,
-                        state: state
-                    )
+            .onChange(of: showMenu) { _, isShowing in
+                if !isShowing, let dest = pendingDestination {
+                    pendingDestination = nil
+                    switch dest {
+                    case .playerStats: showPlayerStats = true
+                    case .store: showStore = true
+                    case .foaPlus: showFOAPlus = true
+                    case .settings: showSettings = true
+                    case .adminDashboard: showAdminDashboard = true
+                    }
                 }
             }
         }
@@ -109,6 +104,7 @@ struct HomeView: View {
                     .foregroundStyle(FOATheme.gold)
                     .frame(width: 44, height: 44)
             }
+            .sensoryFeedback(.selection, trigger: showSettings)
 
             Spacer()
 
@@ -127,6 +123,7 @@ struct HomeView: View {
                     .foregroundStyle(FOATheme.gold)
                     .frame(width: 44, height: 44)
             }
+            .sensoryFeedback(.selection, trigger: showHistory)
         }
         .padding(.horizontal)
     }
@@ -189,34 +186,26 @@ struct HomeView: View {
                 .padding(.bottom, 16)
 
             VStack(spacing: 4) {
-                menuRow(icon: "trophy.fill", title: "Leaderboard", color: FOATheme.gold) {
-                    showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showLeaderboard = true }
-                }
-                menuRow(icon: "sportscourt.fill", title: "Game Day", color: .green) {
-                    showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showGameDay = true }
-                }
                 menuRow(icon: "chart.bar.fill", title: "Player Stats", color: .cyan) {
+                    pendingDestination = .playerStats
                     showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPlayerStats = true }
                 }
                 menuRow(icon: "bag.fill", title: "FOA Store", color: .orange) {
+                    pendingDestination = .store
                     showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showStore = true }
                 }
                 menuRow(icon: "plus.circle.fill", title: "FOA+", color: .blue) {
+                    pendingDestination = .foaPlus
                     showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFOAPlus = true }
                 }
                 menuRow(icon: "gearshape.fill", title: "Drill Settings", color: .gray) {
+                    pendingDestination = .settings
                     showMenu = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showSettings = true }
                 }
                 if authService.isAdmin {
                     menuRow(icon: "shield.lefthalf.filled", title: "Admin Dashboard", color: .red) {
+                        pendingDestination = .adminDashboard
                         showMenu = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showAdminDashboard = true }
                     }
                 }
                 menuRow(icon: "play.rectangle.fill", title: "FOA Youtube", color: .red.opacity(0.8)) {
@@ -262,6 +251,7 @@ struct HomeView: View {
             .background(FOATheme.cardBackground)
             .clipShape(.rect(cornerRadius: 12))
         }
+
     }
 
     private func statItem(value: String, label: String) -> some View {
@@ -280,15 +270,16 @@ struct HomeView: View {
     private var bottomControls: some View {
         HStack(spacing: 16) {
             Button {
-                showProfile = true
+                showMenu = true
             } label: {
-                Image(systemName: "person.crop.circle")
+                Image(systemName: "ellipsis.circle.fill")
                     .font(.title2)
                     .foregroundStyle(FOATheme.gold)
                     .frame(width: 52, height: 52)
                     .background(FOATheme.cardBackground)
                     .clipShape(Circle())
             }
+            .sensoryFeedback(.selection, trigger: showMenu)
 
             Button {
                 let vm = DrillViewModel(audioService: audioService, storageService: storageService, supabaseService: supabaseService, authService: authService)
@@ -309,17 +300,6 @@ struct HomeView: View {
                 .clipShape(.capsule)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: showDrill)
-
-            Button {
-                showMenu = true
-            } label: {
-                Image(systemName: "ellipsis.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(FOATheme.gold)
-                    .frame(width: 52, height: 52)
-                    .background(FOATheme.cardBackground)
-                    .clipShape(Circle())
-            }
         }
         .padding(.horizontal)
         .padding(.bottom, 8)

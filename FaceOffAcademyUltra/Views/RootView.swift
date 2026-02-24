@@ -7,13 +7,12 @@ struct RootView: View {
     let supabaseService: SupabaseService
     @State private var showSignUp: Bool = true
 
-    // DEV_BYPASS: Set to true to skip login during development
-    private let devBypassAuth: Bool = true
+    private let devBypassAuth: Bool = false
 
     var body: some View {
         Group {
             if devBypassAuth || (authService.isAuthenticated && authService.isEmailVerified) {
-                HomeView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
+                MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
                     .transition(.opacity)
             } else if authService.isAuthenticated && !authService.isEmailVerified {
                 EmailVerificationView(authService: authService) {
