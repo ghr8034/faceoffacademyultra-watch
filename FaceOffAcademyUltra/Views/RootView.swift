@@ -7,7 +7,7 @@ struct RootView: View {
     let supabaseService: SupabaseService
     @State private var showSignUp: Bool = true
 
-    private let devBypassAuth: Bool = false
+    private let devBypassAuth: Bool = true
 
     var body: some View {
         Group {
