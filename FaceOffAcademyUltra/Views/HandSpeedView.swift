@@ -58,14 +58,36 @@ struct HandSpeedView: View {
         .preferredColorScheme(.dark)
     }
 
+    @State private var showGuide: Bool = true
+
     private var arTrackingView: some View {
         ZStack {
             ARViewContainer(trackingService: trackingService)
                 .ignoresSafeArea()
 
+            if showGuide && !trackingService.isTracking {
+                stickBallGuide
+                    .allowsHitTesting(false)
+            }
+
             VStack {
-                if !trackingService.hasLiDAR {
-                    estimatedBadge
+                HStack {
+                    if !trackingService.hasLiDAR {
+                        estimatedBadge
+                    }
+                    Spacer()
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            showGuide.toggle()
+                        }
+                    } label: {
+                        Image(systemName: showGuide ? "eye.slash.fill" : "eye.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(width: 40, height: 40)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
                 }
 
                 Spacer()
@@ -78,6 +100,66 @@ struct HandSpeedView: View {
             }
             .padding()
         }
+    }
+
+    private var stickBallGuide: some View {
+        VStack(spacing: 0) {
+            Spacer()
+                .frame(height: 120)
+
+            ZStack {
+                VStack(spacing: 0) {
+                    Circle()
+                        .stroke(FOATheme.gold.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                        .frame(width: 90, height: 90)
+                        .overlay {
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(FOATheme.gold.opacity(0.2))
+                        }
+
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [FOATheme.gold.opacity(0.35), FOATheme.gold.opacity(0.15)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 4, height: 180)
+
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(FOATheme.gold.opacity(0.3), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .frame(width: 28, height: 50)
+                }
+
+                VStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(FOATheme.gold.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [10, 6]))
+                        .frame(width: 120, height: 140)
+                        .overlay(alignment: .top) {
+                            Text("STICK HEAD")
+                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .foregroundStyle(FOATheme.gold.opacity(0.5))
+                                .tracking(1.5)
+                                .padding(.top, 8)
+                        }
+                }
+                .offset(y: -90)
+            }
+
+            Text("Position stick & ball here")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.5))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.4))
+                .clipShape(.capsule)
+                .padding(.top, 16)
+
+            Spacer()
+        }
+        .transition(.opacity)
     }
 
     private var estimatedBadge: some View {
@@ -259,8 +341,7 @@ struct ARViewContainer: UIViewRepresentable {
     let trackingService: HandSpeedTrackingService
 
     func makeUIView(context: Context) -> ARView {
-        let arView = ARView(frame: .zero)
-        arView.environment.background = .color(.black)
+        let arView = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
         return arView
     }
 
