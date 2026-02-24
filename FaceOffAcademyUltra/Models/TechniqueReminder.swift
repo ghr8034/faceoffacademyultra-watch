@@ -26,6 +26,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
     case counterMoves = "Counter Moves"
     case exitSpeed = "Exit Variations"
     case wallBall = "Wall Ball"
+    case handSpeed = "Hand Speed Progression"
 
     var icon: String {
         switch self {
@@ -38,6 +39,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .counterMoves: return "arrow.triangle.2.circlepath"
         case .exitSpeed: return "hare.fill"
         case .wallBall: return "figure.lacrosse"
+        case .handSpeed: return "bolt.fill"
         }
     }
 
@@ -52,6 +54,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .counterMoves: return "Failing to prepare is preparing to fail"
         case .exitSpeed: return "Become UNcounterable"
         case .wallBall: return "Don't be a fogo, sharpen the stick!"
+        case .handSpeed: return "FOA hand speed work out"
         }
     }
 }
