@@ -53,7 +53,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .wristStrength: return "Strong wrists control the X"
         case .bodyPosition: return "Low center of gravity, wide base"
         case .counterMoves: return "Always have a Plan B ready"
-        case .exitSpeed: return "Become counterable"
+        case .exitSpeed: return "Become UNcounterable"
         case .wallBall: return "Don't be a fogo, sharpen the stick!"
         }
     }
