@@ -111,11 +111,23 @@ struct DrillSettingsView: View {
                     }
                 }
 
+                Slider(value: Binding(
+                    get: { Double(settings.numberOfReps) },
+                    set: { newVal in
+                        settings.numberOfReps = Int(newVal)
+                        repsText = "\(settings.numberOfReps)"
+                    }
+                ), in: 1...500, step: 1)
+                    .tint(FOATheme.gold)
+
                 HStack {
-                    Text("1 – 500")
+                    Text("1")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
+                    Text("500")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
