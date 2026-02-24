@@ -15,11 +15,13 @@ struct HomeView: View {
     @State private var showFOAPlus: Bool = false
     @State private var showMenu: Bool = false
     @State private var showPlayerStats: Bool = false
+    @State private var showReminders: Bool = false
     @State private var drillViewModel: DrillViewModel?
     @State private var pendingDestination: MenuDestination? = nil
+    @State private var reminderService = ReminderService()
 
     nonisolated enum MenuDestination: Sendable {
-        case playerStats, store, foaPlus, settings, adminDashboard
+        case playerStats, store, foaPlus, settings, adminDashboard, reminders
     }
 
     var body: some View {
@@ -74,6 +76,9 @@ struct HomeView: View {
             .sheet(isPresented: $showPlayerStats) {
                 PlayerStatsView()
             }
+            .sheet(isPresented: $showReminders) {
+                TechniqueReminderView(reminderService: reminderService)
+            }
             .sheet(isPresented: $showMenu) {
                 menuSheet
                     .presentationDetents([.medium])
@@ -88,6 +93,7 @@ struct HomeView: View {
                     case .foaPlus: showFOAPlus = true
                     case .settings: showSettings = true
                     case .adminDashboard: showAdminDashboard = true
+                    case .reminders: showReminders = true
                     }
                 }
             }
@@ -196,6 +202,10 @@ struct HomeView: View {
                 }
                 menuRow(icon: "plus.circle.fill", title: "FOA+", color: .blue) {
                     pendingDestination = .foaPlus
+                    showMenu = false
+                }
+                menuRow(icon: "bell.badge.fill", title: "Technique Reminders", color: .green) {
+                    pendingDestination = .reminders
                     showMenu = false
                 }
                 menuRow(icon: "gearshape.fill", title: "Drill Settings", color: .gray) {

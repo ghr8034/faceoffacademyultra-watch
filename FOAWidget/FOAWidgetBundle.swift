@@ -5,5 +5,6 @@ import SwiftUI
 struct FOAWidgetBundle: WidgetBundle {
     var body: some Widget {
         FOAWidget()
+        FOAReminderWidget()
     }
 }
