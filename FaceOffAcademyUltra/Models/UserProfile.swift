@@ -13,6 +13,6 @@ nonisolated struct UserProfile: Codable, Sendable {
     var totalPracticeMinutes: Double = 0
     var foaCoach: String = ""
     var contactEmail: String = ""
-    var highlightLinks: [String] = ["", "", "", "", ""]
+    var highlightLinks: [String] = ["", "", ""]
     var photoData: Data? = nil
 }

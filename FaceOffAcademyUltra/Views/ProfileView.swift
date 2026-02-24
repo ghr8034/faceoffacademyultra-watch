@@ -15,7 +15,7 @@ struct ProfileView: View {
     @State private var position: String = "FOGO"
     @State private var foaCoach: String = ""
     @State private var contactEmail: String = ""
-    @State private var highlightLinks: [String] = ["", "", "", "", ""]
+    @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
@@ -95,7 +95,8 @@ struct ProfileView: View {
                 foaCoach = profile.foaCoach
                 contactEmail = profile.contactEmail
                 playerPhotoData = profile.photoData
-                while highlightLinks.count < 5 { highlightLinks.append("") }
+                while highlightLinks.count < 3 { highlightLinks.append("") }
+                highlightLinks = Array(highlightLinks.prefix(3))
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
@@ -257,7 +258,7 @@ struct ProfileView: View {
             sectionHeader("Highlight Tapes")
 
             VStack(spacing: 12) {
-                ForEach(0..<5, id: \.self) { index in
+                ForEach(0..<3, id: \.self) { index in
                     HStack(spacing: 12) {
                         Image(systemName: "play.rectangle.fill")
                             .foregroundStyle(.red)
