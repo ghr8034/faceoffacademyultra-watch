@@ -224,6 +224,7 @@ struct GameMatchup: Identifiable, Sendable {
     let awayFaceoffsWon: Int
     let totalFaceoffs: Int
     var ncaaGameID: String?
+    var ncaaHomeIsESPNHome: Bool?
 
     var homeFOPercent: String {
         guard totalFaceoffs > 0 else { return "" }

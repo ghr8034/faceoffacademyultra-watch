@@ -90,7 +90,9 @@ class GameDayViewModel {
                 await loadRecentResults()
             }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                let hasLive = matchups.contains(where: \.isLive)
+                let interval: Duration = hasLive ? .seconds(20) : .seconds(45)
+                try? await Task.sleep(for: interval)
                 if !Task.isCancelled {
                     if isToday {
                         matchupCache.removeAll()
@@ -147,13 +149,81 @@ class GameDayViewModel {
     }
 
     func loadFaceoffPlayers(for game: GameMatchup) async {
-        guard let ncaaId = game.ncaaGameID, !ncaaId.isEmpty else {
+        let ncaaId: String?
+        if let existing = game.ncaaGameID, !existing.isEmpty {
+            ncaaId = existing
+        } else {
+            ncaaId = await findNCAAGameID(for: game)
+        }
+        guard let ncaaId, !ncaaId.isEmpty else {
             isLoadingFaceoff = false
             return
         }
         isLoadingFaceoff = true
         faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil)
+        if faceoffPlayers.isEmpty && (game.isLive || game.isFinal) {
+            let foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+            if foStats.total > 0 {
+                if let idx = matchups.firstIndex(where: { $0.id == game.id }) {
+                    let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                    let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                    let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                    matchups[idx] = GameMatchup(
+                        id: game.id,
+                        homeTeam: game.homeTeam,
+                        awayTeam: game.awayTeam,
+                        homeScore: game.homeScore,
+                        awayScore: game.awayScore,
+                        homeColor: game.homeColor,
+                        awayColor: game.awayColor,
+                        homeRecord: game.homeRecord,
+                        awayRecord: game.awayRecord,
+                        homeRank: game.homeRank,
+                        awayRank: game.awayRank,
+                        gameState: game.gameState,
+                        startTime: game.startTime,
+                        currentPeriod: game.currentPeriod,
+                        contestClock: game.contestClock,
+                        finalMessage: game.finalMessage,
+                        homeConference: game.homeConference,
+                        awayConference: game.awayConference,
+                        homeFaceoffsWon: homeFO,
+                        awayFaceoffsWon: awayFO,
+                        totalFaceoffs: foStats.total,
+                        ncaaGameID: ncaaId,
+                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome
+                    )
+                    selectedGame = matchups[idx]
+                }
+            }
+        }
         isLoadingFaceoff = false
+    }
+
+    private func findNCAAGameID(for game: GameMatchup) async -> String? {
+        guard let ncaaGames = try? await service.fetchScoreboard(for: selectedDate, division: selectedDivision) else { return nil }
+        let target = GameMatchup(
+            id: "", homeTeam: game.homeTeam, awayTeam: game.awayTeam,
+            homeScore: "", awayScore: "", homeColor: .gray, awayColor: .gray,
+            homeRecord: "", awayRecord: "", homeRank: "", awayRank: "",
+            gameState: "", startTime: "", currentPeriod: "", contestClock: "",
+            finalMessage: "", homeConference: "", awayConference: "",
+            homeFaceoffsWon: 0, awayFaceoffsWon: 0, totalFaceoffs: 0
+        )
+        for ncaaGame in ncaaGames {
+            let ncaaMatchup = GameMatchup(
+                id: ncaaGame.gameID, homeTeam: ncaaGame.home.names.short, awayTeam: ncaaGame.away.names.short,
+                homeScore: "", awayScore: "", homeColor: .gray, awayColor: .gray,
+                homeRecord: "", awayRecord: "", homeRank: "", awayRank: "",
+                gameState: "", startTime: "", currentPeriod: "", contestClock: "",
+                finalMessage: "", homeConference: "", awayConference: "",
+                homeFaceoffsWon: 0, awayFaceoffsWon: 0, totalFaceoffs: 0
+            )
+            if matchTeamNames(target, ncaaMatchup) {
+                return ncaaGame.gameID
+            }
+        }
+        return nil
     }
 
     func selectGame(_ game: GameMatchup) {
@@ -270,8 +340,23 @@ class GameDayViewModel {
     private func mergeGames(ncaa: GameMatchup, espn: GameMatchup) -> GameMatchup {
         let state = bestGameState(ncaa: ncaa.gameState, espn: espn.gameState)
 
+        let flipped = isHomeAwayFlipped(ncaa: ncaa, espn: espn)
+
+        let ncaaHome = flipped ? ncaa.awayTeam : ncaa.homeTeam
+        let ncaaAway = flipped ? ncaa.homeTeam : ncaa.awayTeam
+        let ncaaHomeScore = flipped ? ncaa.awayScore : ncaa.homeScore
+        let ncaaAwayScore = flipped ? ncaa.homeScore : ncaa.awayScore
+        let ncaaHomeColor = flipped ? ncaa.awayColor : ncaa.homeColor
+        let ncaaAwayColor = flipped ? ncaa.homeColor : ncaa.awayColor
+        let ncaaHomeRecord = flipped ? ncaa.awayRecord : ncaa.homeRecord
+        let ncaaAwayRecord = flipped ? ncaa.homeRecord : ncaa.awayRecord
+        let ncaaHomeRank = flipped ? ncaa.awayRank : ncaa.homeRank
+        let ncaaAwayRank = flipped ? ncaa.homeRank : ncaa.awayRank
+        let ncaaHomeConf = flipped ? ncaa.awayConference : ncaa.homeConference
+        let ncaaAwayConf = flipped ? ncaa.homeConference : ncaa.awayConference
+
         let useESPNScore = espn.gameState != "pre" && !espn.homeScore.isEmpty
-        let useNCAAScore = ncaa.gameState != "pre" && !ncaa.homeScore.isEmpty
+        let useNCAAScore = ncaa.gameState != "pre" && !ncaaHomeScore.isEmpty
 
         let homeScore: String
         let awayScore: String
@@ -279,37 +364,53 @@ class GameDayViewModel {
             homeScore = espn.homeScore
             awayScore = espn.awayScore
         } else if useNCAAScore {
-            homeScore = ncaa.homeScore
-            awayScore = ncaa.awayScore
+            homeScore = ncaaHomeScore
+            awayScore = ncaaAwayScore
         } else {
-            homeScore = espn.homeScore.isEmpty ? ncaa.homeScore : espn.homeScore
-            awayScore = espn.awayScore.isEmpty ? ncaa.awayScore : espn.awayScore
+            homeScore = espn.homeScore.isEmpty ? ncaaHomeScore : espn.homeScore
+            awayScore = espn.awayScore.isEmpty ? ncaaAwayScore : espn.awayScore
         }
 
         return GameMatchup(
             id: espn.id,
-            homeTeam: ncaa.homeTeam,
-            awayTeam: ncaa.awayTeam,
+            homeTeam: ncaaHome.isEmpty ? espn.homeTeam : ncaaHome,
+            awayTeam: ncaaAway.isEmpty ? espn.awayTeam : ncaaAway,
             homeScore: homeScore,
             awayScore: awayScore,
-            homeColor: ncaa.homeColor.description == Color.gray.description ? espn.homeColor : ncaa.homeColor,
-            awayColor: ncaa.awayColor.description == Color.gray.description ? espn.awayColor : ncaa.awayColor,
-            homeRecord: ncaa.homeRecord.isEmpty ? espn.homeRecord : ncaa.homeRecord,
-            awayRecord: ncaa.awayRecord.isEmpty ? espn.awayRecord : ncaa.awayRecord,
-            homeRank: ncaa.homeRank.isEmpty ? espn.homeRank : ncaa.homeRank,
-            awayRank: ncaa.awayRank.isEmpty ? espn.awayRank : ncaa.awayRank,
+            homeColor: ncaaHomeColor.description == Color.gray.description ? espn.homeColor : ncaaHomeColor,
+            awayColor: ncaaAwayColor.description == Color.gray.description ? espn.awayColor : ncaaAwayColor,
+            homeRecord: ncaaHomeRecord.isEmpty ? espn.homeRecord : ncaaHomeRecord,
+            awayRecord: ncaaAwayRecord.isEmpty ? espn.awayRecord : ncaaAwayRecord,
+            homeRank: ncaaHomeRank.isEmpty ? espn.homeRank : ncaaHomeRank,
+            awayRank: ncaaAwayRank.isEmpty ? espn.awayRank : ncaaAwayRank,
             gameState: state,
             startTime: espn.startTime == "TBA" ? ncaa.startTime : espn.startTime,
             currentPeriod: espn.currentPeriod.isEmpty ? ncaa.currentPeriod : espn.currentPeriod,
             contestClock: espn.contestClock.isEmpty ? ncaa.contestClock : espn.contestClock,
             finalMessage: espn.finalMessage.isEmpty ? ncaa.finalMessage : espn.finalMessage,
-            homeConference: ncaa.homeConference,
-            awayConference: ncaa.awayConference,
+            homeConference: ncaaHomeConf,
+            awayConference: ncaaAwayConf,
             homeFaceoffsWon: max(ncaa.homeFaceoffsWon, espn.homeFaceoffsWon),
             awayFaceoffsWon: max(ncaa.awayFaceoffsWon, espn.awayFaceoffsWon),
             totalFaceoffs: max(ncaa.totalFaceoffs, espn.totalFaceoffs),
-            ncaaGameID: ncaa.id
+            ncaaGameID: ncaa.id,
+            ncaaHomeIsESPNHome: !flipped
         )
+    }
+
+    private func isHomeAwayFlipped(ncaa: GameMatchup, espn: GameMatchup) -> Bool {
+        let espnHomeNorm = normalizeTeam(espn.homeTeam)
+        let ncaaHomeNorm = normalizeTeam(ncaa.homeTeam)
+        let ncaaAwayNorm = normalizeTeam(ncaa.awayTeam)
+
+        let espnHomeTokens = Set(espnHomeNorm.split(separator: " ").map(String.init))
+        let ncaaAwayTokens = Set(ncaaAwayNorm.split(separator: " ").map(String.init))
+
+        if espnHomeNorm == ncaaHomeNorm { return false }
+        if espnHomeNorm == ncaaAwayNorm { return true }
+        if ncaaAwayNorm.contains(espnHomeNorm) || espnHomeNorm.contains(ncaaAwayNorm) { return true }
+        if !espnHomeTokens.intersection(ncaaAwayTokens).isEmpty && espnHomeTokens.isDisjoint(with: Set(ncaaHomeNorm.split(separator: " ").map(String.init))) { return true }
+        return false
     }
 
     private func fetchInlineFaceoffStats(for games: [GameMatchup]) async -> [GameMatchup] {
@@ -317,8 +418,8 @@ class GameDayViewModel {
         guard !activeGames.isEmpty else { return games }
 
         let gamesWithNCAAIds = activeGames.filter { game in
-            let ncaaId = game.ncaaGameID ?? game.id
-            return !ncaaId.isEmpty && Int(ncaaId) != nil
+            guard let ncaaId = game.ncaaGameID, !ncaaId.isEmpty else { return false }
+            return true
         }
         guard !gamesWithNCAAIds.isEmpty else { return games }
 
@@ -328,6 +429,11 @@ class GameDayViewModel {
                     let gameId = game.ncaaGameID ?? game.id
                     let foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: gameId)
                     guard foStats.total > 0 else { return game }
+
+                    let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                    let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                    let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+
                     return GameMatchup(
                         id: game.id,
                         homeTeam: game.homeTeam,
@@ -347,10 +453,11 @@ class GameDayViewModel {
                         finalMessage: game.finalMessage,
                         homeConference: game.homeConference,
                         awayConference: game.awayConference,
-                        homeFaceoffsWon: foStats.homeFOWon,
-                        awayFaceoffsWon: foStats.awayFOWon,
+                        homeFaceoffsWon: homeFO,
+                        awayFaceoffsWon: awayFO,
                         totalFaceoffs: foStats.total,
-                        ncaaGameID: game.ncaaGameID
+                        ncaaGameID: game.ncaaGameID,
+                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome
                     )
                 }
             }
@@ -411,8 +518,10 @@ class GameDayViewModel {
             "long island universi": "long island",
             "liup": "long island",
             "umass": "massachusetts",
+            "umass lowell": "umass lowell",
             "uconn": "connecticut",
             "umbc": "maryland-baltimore county",
+            "maryland-baltimore county": "umbc",
             "unc": "north carolina",
             "ole miss": "mississippi",
             "pitt": "pittsburgh",
@@ -428,6 +537,23 @@ class GameDayViewModel {
             "siena saints": "siena",
             "saint bonaventure": "saint bonaventure",
             "bonaventure": "saint bonaventure",
+            "mount saint mary's": "mount saint marys",
+            "mount saint marys": "mount saint marys",
+            "mt saint mary's": "mount saint marys",
+            "mt. saint mary's": "mount saint marys",
+            "hobart": "hobart",
+            "hobart william smith": "hobart",
+            "le moyne": "le moyne",
+            "lemoyne": "le moyne",
+            "merrimack warriors": "merrimack",
+            "canisius golden griffins": "canisius",
+            "holy cross crusaders": "holy cross",
+            "stony brook seawolves": "stony brook",
+            "cornell big red": "cornell",
+            "dartmouth big green": "dartmouth",
+            "rutgers scarlet knights": "rutgers",
+            "monmouth hawks": "monmouth",
+            "bellarmine knights": "bellarmine",
         ]
 
         if let alias = aliases[result] {

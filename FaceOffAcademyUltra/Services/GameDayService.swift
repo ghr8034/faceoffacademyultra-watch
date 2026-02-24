@@ -40,6 +40,16 @@ nonisolated class GameDayService: Sendable {
                     lastError = URLError(.badServerResponse)
                     continue
                 }
+                if let http = response as? HTTPURLResponse,
+                   let contentType = http.value(forHTTPHeaderField: "Content-Type"),
+                   contentType.contains("text/html") {
+                    lastError = URLError(.badServerResponse)
+                    continue
+                }
+                if data.isEmpty {
+                    lastError = URLError(.zeroByteResource)
+                    continue
+                }
                 return data
             } catch {
                 lastError = error
