@@ -4,11 +4,13 @@ import SwiftUI
 @MainActor
 class GameDayViewModel {
     var matchups: [GameMatchup] = []
+    var recentResults: [GameMatchup] = []
     var selectedGame: GameMatchup?
     var faceoffPlayers: [FaceoffPlayer] = []
     var isLoading: Bool = false
     var isLoadingFaceoff: Bool = false
     var isLoadingFaceoffStats: Bool = false
+    var isLoadingRecent: Bool = false
     var errorMessage: String?
     var lastUpdated: Date?
     var selectedDate: Date = Date()
@@ -30,11 +32,16 @@ class GameDayViewModel {
     }
 
     var seasonStartDate: Date {
+        let year = Calendar.current.component(.year, from: Date())
         var components = DateComponents()
-        components.year = 2025
+        components.year = year
         components.month = 2
         components.day = 1
         return Calendar.current.date(from: components) ?? Date()
+    }
+
+    var hasLiveOrFinalGames: Bool {
+        matchups.contains { $0.isLive || $0.isFinal }
     }
 
     var canGoForward: Bool {
@@ -72,6 +79,7 @@ class GameDayViewModel {
         faceoffPlayers = []
         faceoffTask?.cancel()
         matchups = []
+        recentResults = []
         errorMessage = nil
         Task { await loadMatchups() }
     }
@@ -80,6 +88,9 @@ class GameDayViewModel {
         refreshTask?.cancel()
         refreshTask = Task {
             await loadMatchups()
+            if isToday && !hasLiveOrFinalGames {
+                await loadRecentResults()
+            }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if !Task.isCancelled && isToday {
@@ -120,7 +131,7 @@ class GameDayViewModel {
             backfillFaceoffStats(for: results, cacheKey: key)
         } catch {
             if matchups.isEmpty {
-                errorMessage = "No games found for this date."
+                errorMessage = "Unable to load scores. Check your connection and try again."
             }
             isLoading = false
         }
@@ -186,6 +197,27 @@ class GameDayViewModel {
     func clearSelection() {
         selectedGame = nil
         faceoffPlayers = []
+    }
+
+    func loadRecentResults() async {
+        isLoadingRecent = true
+        var results: [GameMatchup] = []
+        let calendar = Calendar.current
+
+        for dayOffset in 1...3 {
+            guard let pastDate = calendar.date(byAdding: .day, value: -dayOffset, to: Date()) else { continue }
+            do {
+                let games = try await service.fetchMatchups(for: pastDate, division: selectedDivision, includeFaceoffs: false)
+                let finalGames = games.filter { $0.isFinal }
+                results.append(contentsOf: finalGames)
+            } catch {
+                continue
+            }
+            if results.count >= 10 { break }
+        }
+
+        recentResults = Array(results.prefix(10))
+        isLoadingRecent = false
     }
 
     func switchDivision(to division: NCAADivision) {

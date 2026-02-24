@@ -62,6 +62,10 @@ struct GameDayView: View {
                     } else {
                         matchupsList
                     }
+
+                    if viewModel.isToday && !viewModel.hasLiveOrFinalGames && !viewModel.recentResults.isEmpty {
+                        recentResultsSection
+                    }
                 }
             }
             .padding(.horizontal)
@@ -260,6 +264,35 @@ struct GameDayView: View {
             Text("Loading scores...")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.5))
+        }
+    }
+
+    private var recentResultsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .foregroundStyle(FOATheme.gold)
+                Text("Recent Results")
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                Spacer()
+                if viewModel.isLoadingRecent {
+                    ProgressView()
+                        .tint(FOATheme.gold)
+                        .scaleEffect(0.7)
+                }
+            }
+            .padding(.top, 8)
+
+            ForEach(viewModel.recentResults) { game in
+                MatchupCard(game: game)
+                    .onTapGesture {
+                        withAnimation(.spring(duration: 0.3)) {
+                            viewModel.selectGame(game)
+                        }
+                    }
+            }
         }
     }
 
