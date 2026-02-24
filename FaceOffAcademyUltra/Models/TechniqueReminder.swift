@@ -25,7 +25,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
     case wristStrength = "Wrist Strength"
     case bodyPosition = "Stance Optimization"
     case counterMoves = "Counter Moves"
-    case exitSpeed = "Exit Speed"
+    case exitSpeed = "Exit Variations"
     case wallBall = "Wall Ball"
 
     var icon: String {
@@ -53,7 +53,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
         case .wristStrength: return "Strong wrists control the X"
         case .bodyPosition: return "Low center of gravity, wide base"
         case .counterMoves: return "Always have a Plan B ready"
-        case .exitSpeed: return "Win it clean and get out fast"
+        case .exitSpeed: return "Become counterable"
         case .wallBall: return "Don't be a fogo, sharpen the stick!"
         }
     }
