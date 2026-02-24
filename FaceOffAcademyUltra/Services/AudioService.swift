@@ -8,6 +8,7 @@ class AudioService: NSObject {
     private var whistlePlayer: AVAudioPlayer?
     private var swizzlePlayer: AVAudioPlayer?
     private var silencePlayer: AVAudioPlayer?
+    private var readyBeepPlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
@@ -199,6 +200,22 @@ class AudioService: NSObject {
         whistlePlayer = nil
     }
 
+    func playReadyBeep() {
+        if playPreloaded(readyBeepPlayer, label: "BEEP") { return }
+        let wavData = generateReadyBeepWAV()
+        do {
+            let player = try AVAudioPlayer(data: wavData)
+            player.volume = 0.7
+            player.prepareToPlay()
+            player.play()
+            readyBeepPlayer = player
+            lastPlayedSound = "BEEP \u{1F50A}"
+            audioPlaybackConfirmed = true
+        } catch {
+            print("[AudioService] Ready beep error: \(error)")
+        }
+    }
+
     func playSwizzle() {
         if playPreloaded(swizzlePlayer, label: "SWIZZLE") { return }
         if let url = findAudioFile(named: "swizzle", ext: "m4a") {
@@ -226,6 +243,7 @@ class AudioService: NSObject {
         setPlayer?.stop()
         swizzlePlayer?.stop()
         whistlePlayer?.stop()
+        readyBeepPlayer?.stop()
         synthesizer.stopSpeaking(at: .immediate)
         stopSilenceKeepAlive()
         sessionActivated = false
@@ -233,8 +251,41 @@ class AudioService: NSObject {
         setPlayer = nil
         swizzlePlayer = nil
         whistlePlayer = nil
+        readyBeepPlayer = nil
         lastPlayedSound = ""
         audioPlaybackConfirmed = false
+    }
+
+    private func generateReadyBeepWAV() -> Data {
+        let sampleRate: Double = 44100
+        let duration: Double = 0.15
+        let totalSamples = Int(sampleRate * duration)
+        var samples = [Int16](repeating: 0, count: totalSamples)
+        let frequency: Double = 440.0
+
+        for i in 0..<totalSamples {
+            let t = Double(i) / sampleRate
+            let progress = Double(i) / Double(totalSamples)
+
+            let envelope: Double
+            if progress < 0.05 {
+                envelope = progress / 0.05
+            } else if progress > 0.6 {
+                let fade = (progress - 0.6) / 0.4
+                envelope = 1.0 - fade * fade
+            } else {
+                envelope = 1.0
+            }
+
+            let sine = sin(2.0 * .pi * frequency * t)
+            let harmonic = sine + 0.3 * sin(2.0 * .pi * frequency * 2.0 * t)
+            let normalized = harmonic / 1.3
+            let final = normalized * envelope * 0.6
+            let clamped = max(-1.0, min(1.0, final))
+            samples[i] = Int16(clamped * Double(Int16.max))
+        }
+
+        return buildWAV(samples: samples, sampleRate: Int(sampleRate))
     }
 
     private func generateWhistleWAV(duration: Double) -> Data {

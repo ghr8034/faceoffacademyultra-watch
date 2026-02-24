@@ -123,7 +123,12 @@ class DrillViewModel {
         }
 
         phase = .repComplete
-        try? await Task.sleep(for: .milliseconds(500))
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        if currentRep < settings.numberOfReps {
+            audioService.playReadyBeep()
+        }
+        try? await Task.sleep(for: .milliseconds(400))
     }
 
     private func saveDrillSession() {
