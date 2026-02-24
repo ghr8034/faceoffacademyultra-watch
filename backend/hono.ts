@@ -22,7 +22,7 @@ app.use(
 app.route("/admin", admin);
 
 app.get("/", (c) => {
-  return c.json({ status: "ok", message: "FaceOff Academy API is running", version: "1.0" });
+  return c.json({ status: "ok", message: "FaceOff Academy API is running", version: "1.1" });
 });
 
 export default app;
