@@ -64,18 +64,17 @@ nonisolated class ESPNScoreService: Sendable {
     private let baseURL = "https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse/scoreboard"
 
     func fetchScoreboard(for date: Date? = nil) async throws -> [GameMatchup] {
-        var urlString = baseURL
-        if let date {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyyMMdd"
-            formatter.timeZone = TimeZone(identifier: "America/New_York")
-            urlString += "?dates=\(formatter.string(from: date))"
-        }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd"
+        formatter.timeZone = TimeZone(identifier: "America/New_York")
+        let dateStr = formatter.string(from: date ?? Date())
+        let urlString = "\(baseURL)?dates=\(dateStr)&limit=100"
 
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
 
         var request = URLRequest(url: url)
-        request.timeoutInterval = 15
+        request.timeoutInterval = 20
+        request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {

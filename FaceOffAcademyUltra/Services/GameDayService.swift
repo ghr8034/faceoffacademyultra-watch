@@ -30,9 +30,12 @@ nonisolated class GameDayService: Sendable {
         for attempt in 0...retries {
             do {
                 if attempt > 0 {
-                    try await Task.sleep(for: .milliseconds(300 * attempt))
+                    try await Task.sleep(for: .milliseconds(500 * attempt))
                 }
-                let (data, response) = try await URLSession.shared.data(from: url)
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 20
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                let (data, response) = try await URLSession.shared.data(for: request)
                 if let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode >= 500 {
                     lastError = URLError(.badServerResponse)
                     continue
@@ -266,7 +269,8 @@ nonisolated class GameDayService: Sendable {
             awayConference: matchup.awayConference,
             homeFaceoffsWon: foStats.homeFOWon,
             awayFaceoffsWon: foStats.awayFOWon,
-            totalFaceoffs: foStats.total
+            totalFaceoffs: foStats.total,
+            ncaaGameID: matchup.ncaaGameID
         )
     }
 
@@ -358,7 +362,8 @@ nonisolated class GameDayService: Sendable {
             awayConference: game.away.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
             homeFaceoffsWon: homeFOWon,
             awayFaceoffsWon: awayFOWon,
-            totalFaceoffs: totalFO
+            totalFaceoffs: totalFO,
+            ncaaGameID: game.gameID
         )
     }
 
