@@ -10,6 +10,7 @@ final class HandSpeedTrackingService: NSObject {
     var isTracking: Bool = false
     var hasLiDAR: Bool = false
     var readings: [HandSpeedReading] = []
+    var activeSession: ARSession?
 
     private var arSession: ARSession?
     private let handPoseRequest = VNDetectHumanHandPoseRequest()
@@ -21,6 +22,12 @@ final class HandSpeedTrackingService: NSObject {
     override init() {
         handPoseRequest.maximumHandCount = 2
         super.init()
+        checkLiDARSupport()
+    }
+
+    private func checkLiDARSupport() {
+        hasLiDAR = ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth)
+            || ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth)
     }
 
     func startTracking() {
@@ -41,6 +48,7 @@ final class HandSpeedTrackingService: NSObject {
         }
 
         session.run(config)
+        activeSession = session
         isTracking = true
         currentSpeed = 0
         peakSpeed = 0
@@ -53,6 +61,7 @@ final class HandSpeedTrackingService: NSObject {
     func stopTracking() {
         arSession?.pause()
         arSession = nil
+        activeSession = nil
         isTracking = false
     }
 

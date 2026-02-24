@@ -60,7 +60,7 @@ struct HandSpeedView: View {
 
     private var arTrackingView: some View {
         ZStack {
-            ARViewContainer(session: trackingService)
+            ARViewContainer(trackingService: trackingService)
                 .ignoresSafeArea()
 
             VStack {
@@ -256,7 +256,7 @@ struct HandSpeedView: View {
 }
 
 struct ARViewContainer: UIViewRepresentable {
-    let session: HandSpeedTrackingService
+    let trackingService: HandSpeedTrackingService
 
     func makeUIView(context: Context) -> ARView {
         let arView = ARView(frame: .zero)
@@ -264,7 +264,11 @@ struct ARViewContainer: UIViewRepresentable {
         return arView
     }
 
-    func updateUIView(_ uiView: ARView, context: Context) {}
+    func updateUIView(_ uiView: ARView, context: Context) {
+        if let session = trackingService.activeSession, uiView.session !== session {
+            uiView.session = session
+        }
+    }
 }
 
 struct HandSpeedResultsSheet: View {
