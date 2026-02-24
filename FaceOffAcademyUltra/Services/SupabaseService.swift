@@ -148,6 +148,54 @@ class SupabaseService {
             errorMessage = "Failed to delete bonus code: \(error.localizedDescription)"
         }
     }
+
+    var playerProfiles: [PlayerProfilePayload] = []
+
+    func syncPlayerProfile(email: String, profile: UserProfile) async {
+        let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
+        let payload = PlayerProfilePayload(
+            id: nil,
+            userEmail: email,
+            name: profile.name,
+            cellPhone: profile.cellPhone,
+            contactEmail: profile.contactEmail,
+            state: profile.state,
+            highSchool: profile.highSchool,
+            clubTeam: profile.clubTeam,
+            graduationYear: profile.graduationYear,
+            position: profile.position,
+            foaCoach: profile.foaCoach,
+            highlightLink1: links[0],
+            highlightLink2: links[1],
+            highlightLink3: links[2],
+            totalReps: profile.totalReps,
+            totalPracticeMinutes: profile.totalPracticeMinutes,
+            updatedAt: ISO8601DateFormatter().string(from: Date())
+        )
+        do {
+            try await supabase
+                .from("player_profiles")
+                .upsert(payload, onConflict: "user_email")
+                .execute()
+        } catch {
+            errorMessage = "Profile sync failed: \(error.localizedDescription)"
+        }
+    }
+
+    func fetchPlayerProfiles() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            playerProfiles = try await supabase
+                .from("player_profiles")
+                .select()
+                .order("updated_at", ascending: false)
+                .execute()
+                .value
+        } catch {
+            errorMessage = "Failed to load player profiles: \(error.localizedDescription)"
+        }
+    }
 }
 
 nonisolated struct SessionPayload: Encodable, Sendable {
@@ -203,6 +251,46 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
         case lastActive = "last_active"
+    }
+}
+
+nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
+    var id: UUID?
+    let userEmail: String
+    let name: String
+    let cellPhone: String
+    let contactEmail: String
+    let state: String
+    let highSchool: String
+    let clubTeam: String
+    let graduationYear: String
+    let position: String
+    let foaCoach: String
+    let highlightLink1: String
+    let highlightLink2: String
+    let highlightLink3: String
+    let totalReps: Int
+    let totalPracticeMinutes: Double
+    let updatedAt: String
+
+    nonisolated enum CodingKeys: String, CodingKey {
+        case id
+        case userEmail = "user_email"
+        case name
+        case cellPhone = "cell_phone"
+        case contactEmail = "contact_email"
+        case state
+        case highSchool = "high_school"
+        case clubTeam = "club_team"
+        case graduationYear = "graduation_year"
+        case position
+        case foaCoach = "foa_coach"
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
+        case totalReps = "total_reps"
+        case totalPracticeMinutes = "total_practice_minutes"
+        case updatedAt = "updated_at"
     }
 }
 

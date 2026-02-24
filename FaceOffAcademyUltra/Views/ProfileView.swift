@@ -5,6 +5,7 @@ struct ProfileView: View {
     let storageService: StorageService
     let authService: AuthService
     let pushService: PushNotificationService
+    let supabaseService: SupabaseService
     @State private var name: String = ""
     @State private var email: String = ""
     @State private var cellPhone: String = ""
@@ -386,6 +387,13 @@ struct ProfileView: View {
         profile.highlightLinks = highlightLinks
         profile.photoData = playerPhotoData
         storageService.saveProfile(profile)
+
+        Task {
+            await supabaseService.syncPlayerProfile(
+                email: authService.currentUserEmail,
+                profile: profile
+            )
+        }
 
         guard !selectedState.isEmpty else { return }
         Task {

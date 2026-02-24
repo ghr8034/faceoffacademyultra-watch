@@ -58,7 +58,7 @@ struct HomeView: View {
                 HistoryView(storageService: storageService)
             }
             .sheet(isPresented: $showProfile) {
-                ProfileView(storageService: storageService, authService: authService, pushService: pushService)
+                ProfileView(storageService: storageService, authService: authService, pushService: pushService, supabaseService: supabaseService)
             }
             .sheet(isPresented: $showNotificationAdmin) {
                 NotificationAdminView(pushService: pushService)

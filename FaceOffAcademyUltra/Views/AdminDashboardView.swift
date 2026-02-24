@@ -21,6 +21,8 @@ struct AdminDashboardView: View {
                         bonusCodesSection
                     case .notifications:
                         NotificationAdminView(pushService: pushService)
+                    case .recruiting:
+                        RecruitingAdminView(supabaseService: supabaseService)
                     }
                 }
             }
@@ -173,13 +175,14 @@ struct AdminDashboardView: View {
 }
 
 nonisolated enum AdminTab: CaseIterable, Sendable {
-    case leaderboard, bonusCodes, notifications
+    case leaderboard, bonusCodes, notifications, recruiting
 
     var title: String {
         switch self {
         case .leaderboard: return "Players"
         case .bonusCodes: return "Codes"
         case .notifications: return "Notify"
+        case .recruiting: return "Recruit"
         }
     }
 
@@ -188,6 +191,7 @@ nonisolated enum AdminTab: CaseIterable, Sendable {
         case .leaderboard: return "trophy.fill"
         case .bonusCodes: return "gift.fill"
         case .notifications: return "megaphone.fill"
+        case .recruiting: return "graduationcap.fill"
         }
     }
 }
