@@ -15,7 +15,7 @@ nonisolated struct FOAReminderProvider: TimelineProvider {
     private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
 
     func placeholder(in context: Context) -> FOAReminderEntry {
-        FOAReminderEntry(date: .now, technique: "Clamp", icon: "hand.raised.fill", tip: "Focus on snapping wrists over the ball", reminderTime: nil, reminderCount: 3, isEmpty: false)
+        FOAReminderEntry(date: .now, technique: "Clamp", icon: "hand.raised.fill", tip: "Focus on getting ball stop to the ball", reminderTime: nil, reminderCount: 3, isEmpty: false)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FOAReminderEntry) -> Void) {

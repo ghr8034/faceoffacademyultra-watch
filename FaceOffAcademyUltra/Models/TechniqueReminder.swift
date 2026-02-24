@@ -43,7 +43,7 @@ nonisolated enum FaceoffTechnique: String, Codable, CaseIterable, Sendable {
 
     var tip: String {
         switch self {
-        case .clamp: return "Focus on snapping wrists over the ball"
+        case .clamp: return "Focus on getting ball stop to the ball"
         case .plunger: return "Drive straight down through the ball"
         case .rake: return "Rakes variations & RVC"
         case .pushPull: return "True up angles to the ball"
