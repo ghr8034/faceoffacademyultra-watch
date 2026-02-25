@@ -13,6 +13,7 @@ class AudioService: NSObject {
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
     private var sessionActivated: Bool = false
+    private let drillVolume: Float = 1.25
 
     override init() {
         super.init()
@@ -51,19 +52,31 @@ class AudioService: NSObject {
 
     private func preloadPlayers() {
         if downPlayer == nil, let url = findAudioFile(named: "down", ext: "m4a") {
-            downPlayer = try? AVAudioPlayer(contentsOf: url)
-            downPlayer?.volume = 1.0
-            downPlayer?.prepareToPlay()
+            if let amplified = createAmplifiedPlayer(from: url) {
+                downPlayer = amplified
+            } else {
+                downPlayer = try? AVAudioPlayer(contentsOf: url)
+                downPlayer?.volume = 1.0
+                downPlayer?.prepareToPlay()
+            }
         }
         if setPlayer == nil, let url = findAudioFile(named: "set", ext: "m4a") {
-            setPlayer = try? AVAudioPlayer(contentsOf: url)
-            setPlayer?.volume = 1.0
-            setPlayer?.prepareToPlay()
+            if let amplified = createAmplifiedPlayer(from: url) {
+                setPlayer = amplified
+            } else {
+                setPlayer = try? AVAudioPlayer(contentsOf: url)
+                setPlayer?.volume = 1.0
+                setPlayer?.prepareToPlay()
+            }
         }
         if whistlePlayer == nil, let url = findAudioFile(named: "whistle", ext: "m4a") {
-            whistlePlayer = try? AVAudioPlayer(contentsOf: url)
-            whistlePlayer?.volume = 1.0
-            whistlePlayer?.prepareToPlay()
+            if let amplified = createAmplifiedPlayer(from: url) {
+                whistlePlayer = amplified
+            } else {
+                whistlePlayer = try? AVAudioPlayer(contentsOf: url)
+                whistlePlayer?.volume = 1.0
+                whistlePlayer?.prepareToPlay()
+            }
         }
         if swizzlePlayer == nil, let url = findAudioFile(named: "swizzle", ext: "m4a") {
             swizzlePlayer = try? AVAudioPlayer(contentsOf: url)
@@ -96,6 +109,80 @@ class AudioService: NSObject {
         silencePlayer = nil
     }
 
+    private func amplifyLoadedPlayers() {
+        for player in [downPlayer, setPlayer, whistlePlayer] {
+            guard let player else { continue }
+            player.enableRate = true
+            player.rate = 1.0
+        }
+    }
+
+    private func amplifyBuffer(from url: URL, gain: Float) -> Data? {
+        guard let file = try? AVAudioFile(forReading: url) else { return nil }
+        let format = file.processingFormat
+        let frameCount = AVAudioFrameCount(file.length)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
+        try? file.read(into: buffer)
+        guard let floatData = buffer.floatChannelData else { return nil }
+        let channels = Int(format.channelCount)
+        let frames = Int(buffer.frameLength)
+        for ch in 0..<channels {
+            for i in 0..<frames {
+                floatData[ch][i] = max(-1.0, min(1.0, floatData[ch][i] * gain))
+            }
+        }
+        let sampleRate = Int(format.sampleRate)
+        let bitsPerSample: Int16 = 16
+        let numChannels = Int16(channels)
+        let totalSamples = frames * channels
+        var samples = [Int16](repeating: 0, count: totalSamples)
+        for i in 0..<frames {
+            for ch in 0..<channels {
+                let idx = i * channels + ch
+                samples[idx] = Int16(max(-1.0, min(1.0, Double(floatData[ch][i]))) * Double(Int16.max))
+            }
+        }
+        return buildWAVMultiChannel(samples: samples, sampleRate: sampleRate, channels: numChannels)
+    }
+
+    private func buildWAVMultiChannel(samples: [Int16], sampleRate: Int, channels: Int16) -> Data {
+        let bitsPerSample: Int16 = 16
+        let byteRate = Int32(sampleRate * Int(channels) * Int(bitsPerSample / 8))
+        let blockAlign = Int16(channels * (bitsPerSample / 8))
+        let dataSize = Int32(samples.count * Int(bitsPerSample / 8))
+        let chunkSize = 36 + dataSize
+        var data = Data()
+        func append<T>(_ value: T) {
+            var v = value
+            data.append(Data(bytes: &v, count: MemoryLayout<T>.size))
+        }
+        data.append(contentsOf: [0x52, 0x49, 0x46, 0x46])
+        append(chunkSize)
+        data.append(contentsOf: [0x57, 0x41, 0x56, 0x45])
+        data.append(contentsOf: [0x66, 0x6D, 0x74, 0x20])
+        append(Int32(16))
+        append(Int16(1))
+        append(channels)
+        append(Int32(sampleRate))
+        append(byteRate)
+        append(blockAlign)
+        append(bitsPerSample)
+        data.append(contentsOf: [0x64, 0x61, 0x74, 0x61])
+        append(dataSize)
+        for sample in samples {
+            append(sample)
+        }
+        return data
+    }
+
+    private func createAmplifiedPlayer(from url: URL) -> AVAudioPlayer? {
+        guard let amplifiedData = amplifyBuffer(from: url, gain: drillVolume) else { return nil }
+        let player = try? AVAudioPlayer(data: amplifiedData)
+        player?.volume = 1.0
+        player?.prepareToPlay()
+        return player
+    }
+
     private func playPreloaded(_ player: AVAudioPlayer?, label: String) -> Bool {
         guard let player else { return false }
         player.currentTime = 0
@@ -111,18 +198,13 @@ class AudioService: NSObject {
     func speakDown() {
         if playPreloaded(downPlayer, label: "DOWN") { return }
         if let url = findAudioFile(named: "down", ext: "m4a") {
-            do {
-                let player = try AVAudioPlayer(contentsOf: url)
+            if let player = createAmplifiedPlayer(from: url) {
                 downPlayer = player
-                player.volume = 1.0
-                player.prepareToPlay()
                 if player.play() {
                     lastPlayedSound = "DOWN \u{1F50A}"
                     audioPlaybackConfirmed = true
                     return
                 }
-            } catch {
-                print("[AudioService] Down play error: \(error)")
             }
         }
         lastPlayedSound = "DOWN (TTS)"
@@ -133,18 +215,13 @@ class AudioService: NSObject {
     func speakSet() {
         if playPreloaded(setPlayer, label: "SET") { return }
         if let url = findAudioFile(named: "set", ext: "m4a") {
-            do {
-                let player = try AVAudioPlayer(contentsOf: url)
+            if let player = createAmplifiedPlayer(from: url) {
                 setPlayer = player
-                player.volume = 1.0
-                player.prepareToPlay()
                 if player.play() {
                     lastPlayedSound = "SET \u{1F50A}"
                     audioPlaybackConfirmed = true
                     return
                 }
-            } catch {
-                print("[AudioService] Set play error: \(error)")
             }
         }
         lastPlayedSound = "SET (TTS)"
@@ -166,18 +243,13 @@ class AudioService: NSObject {
         if playPreloaded(whistlePlayer, label: "WHISTLE") { return }
 
         if let url = findAudioFile(named: "whistle", ext: "m4a") {
-            do {
-                let player = try AVAudioPlayer(contentsOf: url)
+            if let player = createAmplifiedPlayer(from: url) {
                 whistlePlayer = player
-                player.volume = 1.0
-                player.prepareToPlay()
                 if player.play() {
                     lastPlayedSound = "WHISTLE \u{1F50A}"
                     audioPlaybackConfirmed = true
                     return
                 }
-            } catch {
-                print("[AudioService] Whistle file play error: \(error)")
             }
         }
 
