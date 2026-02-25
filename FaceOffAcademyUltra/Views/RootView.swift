@@ -7,11 +7,9 @@ struct RootView: View {
     let supabaseService: SupabaseService
     @State private var showSignUp: Bool = true
 
-    private let devBypassAuth: Bool = true
-
     var body: some View {
         Group {
-            if devBypassAuth || (authService.isAuthenticated && authService.isEmailVerified) {
+            if authService.isAuthenticated && authService.isEmailVerified {
                 MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
                     .transition(.opacity)
             } else if authService.isAuthenticated && !authService.isEmailVerified {
