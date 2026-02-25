@@ -10,7 +10,7 @@ class SupabaseService {
     var errorMessage: String?
 
     @discardableResult
-    func syncSession(_ session: DrillSession, email: String, userName: String, state: String) async -> Bool {
+    func syncSession(_ session: DrillSession, email: String, userName: String, state: String, highlightLinks: [String] = ["", "", ""]) async -> Bool {
         do {
             let payload = SessionPayload(
                 userEmail: email,
@@ -24,7 +24,7 @@ class SupabaseService {
                 .from("drill_sessions")
                 .insert(payload)
                 .execute()
-            await upsertLeaderboard(email: email, userName: userName, state: state, session: session)
+            await upsertLeaderboard(email: email, userName: userName, state: state, session: session, highlightLinks: highlightLinks)
             return true
         } catch {
             errorMessage = "Sync failed: \(error.localizedDescription)"
@@ -32,7 +32,7 @@ class SupabaseService {
         }
     }
 
-    private func upsertLeaderboard(email: String, userName: String, state: String, session: DrillSession) async {
+    private func upsertLeaderboard(email: String, userName: String, state: String, session: DrillSession, highlightLinks: [String] = ["", "", ""]) async {
         do {
             let existing: [LeaderboardEntry] = try await supabase
                 .from("leaderboard")
@@ -42,6 +42,7 @@ class SupabaseService {
                 .value
 
             if let entry = existing.first {
+                let links = highlightLinks + Array(repeating: "", count: max(0, 3 - highlightLinks.count))
                 let updated = LeaderboardUpdate(
                     userName: userName,
                     state: state,
@@ -53,7 +54,10 @@ class SupabaseService {
                     foAttempts: entry.foAttempts,
                     groundBalls: entry.groundBalls,
                     goals: entry.goals,
-                    assists: entry.assists
+                    assists: entry.assists,
+                    highlightLink1: links[0],
+                    highlightLink2: links[1],
+                    highlightLink3: links[2]
                 )
                 try await supabase
                     .from("leaderboard")
@@ -61,6 +65,7 @@ class SupabaseService {
                     .eq("user_email", value: email)
                     .execute()
             } else {
+                let linksNew = highlightLinks + Array(repeating: "", count: max(0, 3 - highlightLinks.count))
                 let newEntry = LeaderboardInsert(
                     userEmail: email,
                     userName: userName,
@@ -73,7 +78,10 @@ class SupabaseService {
                     foAttempts: 0,
                     groundBalls: 0,
                     goals: 0,
-                    assists: 0
+                    assists: 0,
+                    highlightLink1: linksNew[0],
+                    highlightLink2: linksNew[1],
+                    highlightLink3: linksNew[2]
                 )
                 try await supabase
                     .from("leaderboard")
@@ -85,7 +93,7 @@ class SupabaseService {
         }
     }
 
-    func syncGameStats(email: String, userName: String, state: String, game: GameLog) async {
+    func syncGameStats(email: String, userName: String, state: String, game: GameLog, highlightLinks: [String] = ["", "", ""]) async {
         do {
             let existing: [LeaderboardEntry] = try await supabase
                 .from("leaderboard")
@@ -95,6 +103,7 @@ class SupabaseService {
                 .value
 
             if let entry = existing.first {
+                let links = highlightLinks + Array(repeating: "", count: max(0, 3 - highlightLinks.count))
                 let updated = LeaderboardUpdate(
                     userName: userName,
                     state: state,
@@ -106,7 +115,10 @@ class SupabaseService {
                     foAttempts: entry.foAttempts + game.faceoffAttempts,
                     groundBalls: entry.groundBalls + game.groundBalls,
                     goals: entry.goals + game.goals,
-                    assists: entry.assists + game.assists
+                    assists: entry.assists + game.assists,
+                    highlightLink1: links[0],
+                    highlightLink2: links[1],
+                    highlightLink3: links[2]
                 )
                 try await supabase
                     .from("leaderboard")
@@ -114,6 +126,7 @@ class SupabaseService {
                     .eq("user_email", value: email)
                     .execute()
             } else {
+                let linksNew = highlightLinks + Array(repeating: "", count: max(0, 3 - highlightLinks.count))
                 let newEntry = LeaderboardInsert(
                     userEmail: email,
                     userName: userName,
@@ -126,7 +139,10 @@ class SupabaseService {
                     foAttempts: game.faceoffAttempts,
                     groundBalls: game.groundBalls,
                     goals: game.goals,
-                    assists: game.assists
+                    assists: game.assists,
+                    highlightLink1: linksNew[0],
+                    highlightLink2: linksNew[1],
+                    highlightLink3: linksNew[2]
                 )
                 try await supabase
                     .from("leaderboard")
@@ -297,6 +313,9 @@ nonisolated struct LeaderboardUpdate: Encodable, Sendable {
     let groundBalls: Int
     let goals: Int
     let assists: Int
+    let highlightLink1: String
+    let highlightLink2: String
+    let highlightLink3: String
 
     nonisolated enum CodingKeys: String, CodingKey {
         case userName = "user_name"
@@ -310,6 +329,9 @@ nonisolated struct LeaderboardUpdate: Encodable, Sendable {
         case groundBalls = "ground_balls"
         case goals
         case assists
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
     }
 }
 
@@ -326,6 +348,9 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
     let groundBalls: Int
     let goals: Int
     let assists: Int
+    let highlightLink1: String
+    let highlightLink2: String
+    let highlightLink3: String
 
     nonisolated enum CodingKeys: String, CodingKey {
         case userEmail = "user_email"
@@ -340,6 +365,9 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
         case groundBalls = "ground_balls"
         case goals
         case assists
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
     }
 }
 

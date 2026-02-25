@@ -14,6 +14,9 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
     let groundBalls: Int
     let goals: Int
     let assists: Int
+    let highlightLink1: String
+    let highlightLink2: String
+    let highlightLink3: String
 
     var foPercentage: Double {
         guard foAttempts > 0 else { return 0 }
@@ -34,6 +37,9 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
         case groundBalls = "ground_balls"
         case goals
         case assists
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
     }
 
     nonisolated init(from decoder: Decoder) throws {
@@ -51,5 +57,8 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
         groundBalls = try container.decodeIfPresent(Int.self, forKey: .groundBalls) ?? 0
         goals = try container.decodeIfPresent(Int.self, forKey: .goals) ?? 0
         assists = try container.decodeIfPresent(Int.self, forKey: .assists) ?? 0
+        highlightLink1 = try container.decodeIfPresent(String.self, forKey: .highlightLink1) ?? ""
+        highlightLink2 = try container.decodeIfPresent(String.self, forKey: .highlightLink2) ?? ""
+        highlightLink3 = try container.decodeIfPresent(String.self, forKey: .highlightLink3) ?? ""
     }
 }

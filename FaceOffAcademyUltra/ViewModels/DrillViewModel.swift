@@ -145,12 +145,14 @@ class DrillViewModel {
         )
         storageService.saveSession(session)
 
+        let highlights = storageService.profile.highlightLinks
         Task {
             await supabaseService.syncSession(
                 session,
                 email: authService.currentUserEmail,
                 userName: storageService.profile.name,
-                state: storageService.profile.state
+                state: storageService.profile.state,
+                highlightLinks: highlights
             )
         }
     }
