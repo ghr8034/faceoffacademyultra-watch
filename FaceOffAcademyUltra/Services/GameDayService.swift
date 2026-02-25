@@ -286,7 +286,7 @@ nonisolated class GameDayService: Sendable {
 
     func fetchTeamFaceoffStatsFromAPI(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard let teamStats = try? await fetchTeamStats(gameID: gameID) else {
-            return (0, 0, 0)
+            return await fetchFaceoffCountsFromPBP(gameID: gameID)
         }
 
         let teams = teamStats.teams ?? []
@@ -313,7 +313,43 @@ nonisolated class GameDayService: Sendable {
             }
         }
 
+        if homeFOWon + awayFOWon == 0 {
+            return await fetchFaceoffCountsFromPBP(gameID: gameID)
+        }
+
         return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
+    }
+
+    func fetchFaceoffCountsFromPBP(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        guard let detail = try? await fetchGameDetail(gameID: gameID) else { return (0, 0, 0) }
+        let teams = detail.teams ?? []
+        guard teams.count >= 2 else { return (0, 0, 0) }
+
+        var teamNameMap: [String: String] = [:]
+        var homeTeamId: String?
+        var awayTeamId: String?
+        for team in teams {
+            let tid = team.teamId
+            if team.isHome {
+                homeTeamId = tid
+            } else {
+                awayTeamId = tid
+            }
+            if let short = team.nameShort {
+                teamNameMap[short.lowercased()] = tid
+            }
+            if let char6 = team.name6Char {
+                teamNameMap[char6.lowercased()] = tid
+            }
+        }
+
+        let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap)
+        guard tally.totalFaceoffs > 0 else { return (0, 0, 0) }
+
+        let homeFO = homeTeamId.flatMap { tally.teamWins[$0] } ?? 0
+        let awayFO = awayTeamId.flatMap { tally.teamWins[$0] } ?? 0
+
+        return (homeFO, awayFO, tally.totalFaceoffs)
     }
 
     private func buildMatchup(from game: ScoreboardGame, includeFaceoffs: Bool = false) async -> GameMatchup? {
@@ -324,6 +360,14 @@ nonisolated class GameDayService: Sendable {
         var homeTeamId: String?
         var awayTeamId: String?
 
+        var detailGameState = game.gameState
+        var detailHomeScore = game.home.score
+        var detailAwayScore = game.away.score
+        var detailPeriod = game.currentPeriod
+        var detailClock = game.contestClock
+        var detailFinalMsg = game.finalMessage
+        var detailStartTime = game.startTime
+
         if let detail = try? await fetchGameDetail(gameID: game.gameID) {
             for team in (detail.teams ?? []) {
                 let color = colorFromHex(team.color ?? "#888888")
@@ -332,11 +376,38 @@ nonisolated class GameDayService: Sendable {
                     homeColor = color
                     homeRecord = record
                     homeTeamId = team.teamId
+                    if let score = team.score {
+                        detailHomeScore = "\(score)"
+                    }
                 } else {
                     awayColor = color
                     awayRecord = record
                     awayTeamId = team.teamId
+                    if let score = team.score {
+                        detailAwayScore = "\(score)"
+                    }
                 }
+            }
+
+            let normalizedState = detail.normalizedGameState
+            let statePriority = ["live": 0, "final": 1, "pre": 2]
+            let detailPri = statePriority[normalizedState] ?? 3
+            let scoreboardPri = statePriority[game.gameState] ?? 3
+            if detailPri < scoreboardPri {
+                detailGameState = normalizedState
+            }
+
+            if let dp = detail.currentPeriod, !dp.isEmpty {
+                detailPeriod = dp
+            }
+            if let dc = detail.clock, !dc.isEmpty {
+                detailClock = dc
+            }
+            if let fm = detail.finalMessage, !fm.isEmpty {
+                detailFinalMsg = fm
+            }
+            if let st = detail.startTime, !st.isEmpty, detailStartTime == "TBA" {
+                detailStartTime = st
             }
         }
 
@@ -344,7 +415,7 @@ nonisolated class GameDayService: Sendable {
         var awayFOWon = 0
         var totalFO = 0
 
-        if includeFaceoffs && (game.gameState == "live" || game.gameState == "final") {
+        if includeFaceoffs && (detailGameState == "live" || detailGameState == "final") {
             let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID)
             homeFOWon = foStats.homeFOWon
             awayFOWon = foStats.awayFOWon
@@ -355,19 +426,19 @@ nonisolated class GameDayService: Sendable {
             id: game.gameID,
             homeTeam: game.home.names.short,
             awayTeam: game.away.names.short,
-            homeScore: game.home.score,
-            awayScore: game.away.score,
+            homeScore: detailHomeScore,
+            awayScore: detailAwayScore,
             homeColor: homeColor,
             awayColor: awayColor,
             homeRecord: homeRecord,
             awayRecord: awayRecord,
             homeRank: game.home.rank,
             awayRank: game.away.rank,
-            gameState: game.gameState,
-            startTime: game.startTime,
-            currentPeriod: game.currentPeriod,
-            contestClock: game.contestClock,
-            finalMessage: game.finalMessage,
+            gameState: detailGameState,
+            startTime: detailStartTime,
+            currentPeriod: detailPeriod,
+            contestClock: detailClock,
+            finalMessage: detailFinalMsg,
             homeConference: game.home.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
             awayConference: game.away.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
             homeFaceoffsWon: homeFOWon,

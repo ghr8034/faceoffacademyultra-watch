@@ -92,7 +92,8 @@ class GameDayViewModel {
             }
             while !Task.isCancelled {
                 let hasLive = matchups.contains(where: \.isLive)
-                let interval: Duration = hasLive ? .seconds(20) : .seconds(45)
+                let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
+                let interval: Duration = hasLive ? .seconds(15) : (hasGamesExpectingScores ? .seconds(30) : .seconds(45))
                 try? await Task.sleep(for: interval)
                 if !Task.isCancelled {
                     if isToday {
@@ -121,6 +122,13 @@ class GameDayViewModel {
         if let cached = matchupCache[key] {
             let cacheAge = Date().timeIntervalSince(cached.timestamp)
             let allFinal = cached.matchups.allSatisfy { $0.isFinal || $0.isUpcoming }
+            let hasLive = cached.matchups.contains(where: \.isLive)
+            if hasLive && cacheAge < 10 {
+                matchups = cached.matchups
+                lastUpdated = cached.timestamp
+                isLoading = false
+                return
+            }
             if allFinal && cacheAge < 300 {
                 matchups = cached.matchups
                 lastUpdated = cached.timestamp
@@ -434,8 +442,9 @@ class GameDayViewModel {
         guard !activeGames.isEmpty else { return games }
 
         let gamesWithNCAAIds = activeGames.filter { game in
-            guard let ncaaId = game.ncaaGameID, !ncaaId.isEmpty else { return false }
-            return true
+            if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty { return true }
+            if selectedDivision != .d1 { return true }
+            return false
         }
         guard !gamesWithNCAAIds.isEmpty else { return games }
 

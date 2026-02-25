@@ -52,8 +52,22 @@ nonisolated struct ContestDetail: Codable, Sendable {
     let startTimeEpoch: Int?
     let hasBoxscore: Bool?
     let hasTeamStats: Bool?
+    let hasPbp: Bool?
+    let clock: String?
+    let currentPeriod: String?
+    let finalMessage: String?
+    let statusCodeDisplay: String?
     let teams: [ContestTeam]?
     let linescores: [LineScore]?
+
+    var normalizedGameState: String {
+        let raw = (statusCodeDisplay ?? gameState ?? "pre").lowercased()
+        switch raw {
+        case "f", "final": return "final"
+        case "i", "live", "in": return "live"
+        default: return "pre"
+        }
+    }
 }
 
 nonisolated struct ContestTeam: Codable, Sendable {
