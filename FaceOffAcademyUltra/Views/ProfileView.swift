@@ -21,6 +21,9 @@ struct ProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
+    @State private var showSaveSuccess: Bool = false
+    @State private var showSaveError: Bool = false
+    @State private var saveErrorMessage: String = ""
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
@@ -78,6 +81,30 @@ struct ProfileView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: savedTrigger)
+            .overlay(alignment: .bottom) {
+                if showSaveSuccess {
+                    Text("Profile Saved")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(.green, in: .capsule)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .padding(.bottom, 16)
+                }
+                if showSaveError {
+                    Text(saveErrorMessage)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(.red, in: .capsule)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .padding(.bottom, 16)
+                }
+            }
+            .animation(.spring(duration: 0.3), value: showSaveSuccess)
+            .animation(.spring(duration: 0.3), value: showSaveError)
             .onAppear {
                 let profile = storageService.profile
                 name = profile.name
@@ -378,10 +405,21 @@ struct ProfileView: View {
         savedTrigger.toggle()
 
         Task {
+            supabaseService.errorMessage = nil
             await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
+            if let error = supabaseService.errorMessage {
+                saveErrorMessage = error
+                showSaveError = true
+                try? await Task.sleep(for: .seconds(3))
+                showSaveError = false
+            } else {
+                showSaveSuccess = true
+                try? await Task.sleep(for: .seconds(2))
+                showSaveSuccess = false
+            }
         }
 
         guard !selectedState.isEmpty else { return }

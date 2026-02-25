@@ -292,6 +292,27 @@ nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
         case totalPracticeMinutes = "total_practice_minutes"
         case updatedAt = "updated_at"
     }
+
+    nonisolated func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        if let id { try container.encode(id, forKey: .id) }
+        try container.encode(userEmail, forKey: .userEmail)
+        try container.encode(name, forKey: .name)
+        try container.encode(cellPhone, forKey: .cellPhone)
+        try container.encode(contactEmail, forKey: .contactEmail)
+        try container.encode(state, forKey: .state)
+        try container.encode(highSchool, forKey: .highSchool)
+        try container.encode(clubTeam, forKey: .clubTeam)
+        try container.encode(graduationYear, forKey: .graduationYear)
+        try container.encode(position, forKey: .position)
+        try container.encode(foaCoach, forKey: .foaCoach)
+        try container.encode(highlightLink1, forKey: .highlightLink1)
+        try container.encode(highlightLink2, forKey: .highlightLink2)
+        try container.encode(highlightLink3, forKey: .highlightLink3)
+        try container.encode(totalReps, forKey: .totalReps)
+        try container.encode(totalPracticeMinutes, forKey: .totalPracticeMinutes)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
 }
 
 nonisolated struct BonusCodeInsert: Encodable, Sendable {
