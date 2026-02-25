@@ -1,0 +1,137 @@
+import SwiftUI
+
+nonisolated struct BackendScoreboardResponse: Codable, Sendable {
+    let division: String
+    let date: String
+    let games: [BackendScrapedGame]
+    let scrapedAt: String
+}
+
+nonisolated struct BackendScrapedGame: Codable, Sendable {
+    let awayTeam: String
+    let homeTeam: String
+    let awayScore: String
+    let homeScore: String
+    let awayRecord: String
+    let homeRecord: String
+    let gameState: String
+    let contestId: String
+    let awayLinescores: [String]
+    let homeLinescores: [String]
+}
+
+nonisolated struct BackendBoxscoreResponse: Codable, Sendable {
+    let contestId: String
+    let faceoffs: BackendFaceoffData
+    let scrapedAt: String
+}
+
+nonisolated struct BackendFaceoffData: Codable, Sendable {
+    let teams: [BackendFaceoffTeam]
+    let players: [BackendFaceoffPlayer]
+}
+
+nonisolated struct BackendFaceoffTeam: Codable, Sendable {
+    let teamName: String
+    let faceoffsWon: Int
+    let faceoffsLost: Int
+}
+
+nonisolated struct BackendFaceoffPlayer: Codable, Sendable {
+    let name: String
+    let team: String
+    let faceoffsWon: Int
+    let faceoffsLost: Int
+    let groundBalls: Int
+}
+
+nonisolated class BackendScoreService: Sendable {
+    private let baseURL: String = {
+        if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
+            return url + "/api/scores"
+        }
+        if let url = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String, !url.isEmpty {
+            return url + "/api/scores"
+        }
+        return ""
+    }()
+
+    var isAvailable: Bool {
+        !baseURL.isEmpty
+    }
+
+    func fetchScoreboard(for date: Date? = nil, division: NCAADivision = .d1) async throws -> [GameMatchup] {
+        guard isAvailable else { return [] }
+
+        var urlString = "\(baseURL)/scoreboard/\(division.rawValue)"
+        if let date {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            formatter.timeZone = TimeZone(identifier: "America/New_York")
+            urlString += "?date=\(formatter.string(from: date))"
+        }
+
+        guard let url = URL(string: urlString) else { return [] }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            return []
+        }
+
+        let decoded = try JSONDecoder().decode(BackendScoreboardResponse.self, from: data)
+        return decoded.games.map { game in
+            GameMatchup(
+                id: "ncaa-stats-\(game.contestId.isEmpty ? "\(game.awayTeam)-\(game.homeTeam)" : game.contestId)",
+                homeTeam: game.homeTeam,
+                awayTeam: game.awayTeam,
+                homeScore: game.homeScore,
+                awayScore: game.awayScore,
+                homeColor: .gray,
+                awayColor: .gray,
+                homeRecord: game.homeRecord,
+                awayRecord: game.awayRecord,
+                homeRank: "",
+                awayRank: "",
+                gameState: game.gameState,
+                startTime: "",
+                currentPeriod: "",
+                contestClock: "",
+                finalMessage: game.gameState == "final" ? "FINAL" : "",
+                homeConference: "",
+                awayConference: "",
+                homeFaceoffsWon: 0,
+                awayFaceoffsWon: 0,
+                totalFaceoffs: 0,
+                ncaaGameID: nil,
+                ncaaHomeIsESPNHome: nil
+            )
+        }
+    }
+
+    func fetchFaceoffStats(contestId: String) async throws -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        guard isAvailable, !contestId.isEmpty else { return (0, 0, 0) }
+
+        let urlString = "\(baseURL)/boxscore/\(contestId)"
+        guard let url = URL(string: urlString) else { return (0, 0, 0) }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            return (0, 0, 0)
+        }
+
+        let decoded = try JSONDecoder().decode(BackendBoxscoreResponse.self, from: data)
+        let teams = decoded.faceoffs.teams
+        guard teams.count >= 2 else { return (0, 0, 0) }
+
+        let awayFO = teams[0].faceoffsWon
+        let homeFO = teams[1].faceoffsWon
+        return (homeFO, awayFO, homeFO + awayFO)
+    }
+}
