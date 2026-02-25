@@ -87,10 +87,10 @@ struct ProfileView: View {
                 highSchool = profile.highSchool
                 clubTeam = profile.clubTeam
                 graduationYear = profile.graduationYear
-                position = profile.position
-                highlightLinks = profile.highlightLinks
+                position = profile.position.isEmpty ? "FOGO" : profile.position
                 foaCoach = profile.foaCoach
                 contactEmail = profile.contactEmail
+                highlightLinks = profile.highlightLinks
                 playerPhotoData = profile.photoData
                 while highlightLinks.count < 3 { highlightLinks.append("") }
                 highlightLinks = Array(highlightLinks.prefix(3))
@@ -363,6 +363,7 @@ struct ProfileView: View {
     private func saveProfile() {
         var profile = storageService.profile
         profile.name = name.trimmingCharacters(in: .whitespaces)
+        profile.email = authService.currentUserEmail
         profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
         profile.state = selectedState
         profile.highSchool = highSchool.trimmingCharacters(in: .whitespaces)

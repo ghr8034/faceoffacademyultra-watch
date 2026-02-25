@@ -160,14 +160,16 @@ struct GameDayView: View {
 
     private var matchupsList: some View {
         ForEach(viewModel.matchups) { game in
-            MatchupCard(game: game)
-                .onTapGesture {
-                    if !game.isUpcoming {
-                        withAnimation(.spring(duration: 0.3)) {
-                            viewModel.selectGame(game)
-                        }
+            Button {
+                if !game.isUpcoming {
+                    withAnimation(.spring(duration: 0.3)) {
+                        viewModel.selectGame(game)
                     }
                 }
+            } label: {
+                MatchupCard(game: game)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -310,12 +312,14 @@ struct GameDayView: View {
             .padding(.top, 8)
 
             ForEach(viewModel.recentResults) { game in
-                MatchupCard(game: game)
-                    .onTapGesture {
-                        withAnimation(.spring(duration: 0.3)) {
-                            viewModel.selectGame(game)
-                        }
+                Button {
+                    withAnimation(.spring(duration: 0.3)) {
+                        viewModel.selectGame(game)
                     }
+                } label: {
+                    MatchupCard(game: game)
+                }
+                .buttonStyle(.plain)
             }
         }
     }

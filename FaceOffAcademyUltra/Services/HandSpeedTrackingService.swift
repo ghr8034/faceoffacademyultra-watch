@@ -74,37 +74,20 @@ final class HandSpeedTrackingService: NSObject {
         previousTimestamp = nil
     }
 
-    private func processFrame(_ frame: ARFrame) {
-        let pixelBuffer = frame.capturedImage
-
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right)
-        do {
-            try handler.perform([handPoseRequest])
-        } catch {
-            return
-        }
-
-        guard let observation = handPoseRequest.results?.first else { return }
-
-        guard let wrist = try? observation.recognizedPoint(.wrist),
-              wrist.confidence > 0.5 else { return }
-
-        let middleMCP = try? observation.recognizedPoint(.middleMCP)
-        let trackingPoint = (middleMCP?.confidence ?? 0) > 0.5 ? middleMCP! : wrist
-
+    private func processTrackedPoint(_ trackingPoint: VNRecognizedPoint, timestamp: TimeInterval, depthData: ARDepthData?, camera: ARCamera) {
         let worldPos: simd_float3?
 
-        if let depthData = frame.smoothedSceneDepth ?? frame.sceneDepth {
-            worldPos = worldPosition(from: trackingPoint, frame: frame, depthMap: depthData.depthMap)
+        if let depthData {
+            worldPos = worldPosition(from: trackingPoint, camera: camera, depthMap: depthData.depthMap)
         } else {
-            worldPos = estimatedPosition(from: trackingPoint, frame: frame, estimatedDepth: 0.8)
+            worldPos = estimatedPosition(from: trackingPoint, camera: camera, estimatedDepth: 0.8)
         }
 
         guard let currentPos = worldPos else { return }
 
         if let prevPos = previousPosition, let prevTime = previousTimestamp {
             let distance = simd_distance(prevPos, currentPos)
-            let timeDelta = frame.timestamp - prevTime
+            let timeDelta = timestamp - prevTime
             guard timeDelta > 0 else { return }
 
             let metersPerSecond = Double(distance) / timeDelta
@@ -117,23 +100,21 @@ final class HandSpeedTrackingService: NSObject {
                 }
                 let smoothedSpeed = speedBuffer.reduce(0, +) / Double(speedBuffer.count)
 
-                Task { @MainActor in
-                    self.currentSpeed = smoothedSpeed
-                    if smoothedSpeed > self.peakSpeed {
-                        self.peakSpeed = smoothedSpeed
-                    }
-                    if smoothedSpeed > 2.0 {
-                        self.readings.append(HandSpeedReading(speed: smoothedSpeed, timestamp: Date()))
-                    }
+                self.currentSpeed = smoothedSpeed
+                if smoothedSpeed > self.peakSpeed {
+                    self.peakSpeed = smoothedSpeed
+                }
+                if smoothedSpeed > 2.0 {
+                    self.readings.append(HandSpeedReading(speed: smoothedSpeed, timestamp: Date()))
                 }
             }
         }
 
         previousPosition = currentPos
-        previousTimestamp = frame.timestamp
+        previousTimestamp = timestamp
     }
 
-    private func worldPosition(from point: VNRecognizedPoint, frame: ARFrame, depthMap: CVPixelBuffer) -> simd_float3? {
+    private func worldPosition(from point: VNRecognizedPoint, camera: ARCamera, depthMap: CVPixelBuffer) -> simd_float3? {
         let depthWidth = CVPixelBufferGetWidth(depthMap)
         let depthHeight = CVPixelBufferGetHeight(depthMap)
 
@@ -152,8 +133,8 @@ final class HandSpeedTrackingService: NSObject {
 
         guard depth > 0.1, depth < 5.0 else { return nil }
 
-        let intrinsics = frame.camera.intrinsics
-        let imageRes = frame.camera.imageResolution
+        let intrinsics = camera.intrinsics
+        let imageRes = camera.imageResolution
 
         let pixelX = Float(point.location.x) * Float(imageRes.width)
         let pixelY = Float(1.0 - point.location.y) * Float(imageRes.height)
@@ -167,15 +148,15 @@ final class HandSpeedTrackingService: NSObject {
         let yCam = (pixelY - cy) / fy * depth
         let cameraPoint = simd_float4(xCam, yCam, depth, 1.0)
 
-        let worldTransform = frame.camera.viewMatrix(for: .portrait).inverse
+        let worldTransform = camera.viewMatrix(for: .portrait).inverse
         let worldPoint = worldTransform * cameraPoint
 
         return simd_float3(worldPoint.x, worldPoint.y, worldPoint.z)
     }
 
-    private func estimatedPosition(from point: VNRecognizedPoint, frame: ARFrame, estimatedDepth: Float) -> simd_float3? {
-        let intrinsics = frame.camera.intrinsics
-        let imageRes = frame.camera.imageResolution
+    private func estimatedPosition(from point: VNRecognizedPoint, camera: ARCamera, estimatedDepth: Float) -> simd_float3? {
+        let intrinsics = camera.intrinsics
+        let imageRes = camera.imageResolution
 
         let pixelX = Float(point.location.x) * Float(imageRes.width)
         let pixelY = Float(1.0 - point.location.y) * Float(imageRes.height)
@@ -189,7 +170,7 @@ final class HandSpeedTrackingService: NSObject {
         let yCam = (pixelY - cy) / fy * estimatedDepth
         let cameraPoint = simd_float4(xCam, yCam, estimatedDepth, 1.0)
 
-        let worldTransform = frame.camera.viewMatrix(for: .portrait).inverse
+        let worldTransform = camera.viewMatrix(for: .portrait).inverse
         let worldPoint = worldTransform * cameraPoint
 
         return simd_float3(worldPoint.x, worldPoint.y, worldPoint.z)
@@ -198,8 +179,32 @@ final class HandSpeedTrackingService: NSObject {
 
 extension HandSpeedTrackingService: @preconcurrency ARSessionDelegate {
     nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) {
-        Task { @MainActor in
-            self.processFrame(frame)
+        let pixelBuffer = frame.capturedImage
+        let timestamp = frame.timestamp
+        let smoothedDepth = frame.smoothedSceneDepth ?? frame.sceneDepth
+        let camera = frame.camera
+
+        Task.detached { [weak self] in
+            guard let self else { return }
+            let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right)
+            let request = VNDetectHumanHandPoseRequest()
+            request.maximumHandCount = 2
+            do {
+                try handler.perform([request])
+            } catch {
+                return
+            }
+
+            guard let observation = request.results?.first else { return }
+            guard let wrist = try? observation.recognizedPoint(.wrist),
+                  wrist.confidence > 0.5 else { return }
+
+            let middleMCP = try? observation.recognizedPoint(.middleMCP)
+            let trackingPoint = (middleMCP?.confidence ?? 0) > 0.5 ? middleMCP! : wrist
+
+            await MainActor.run {
+                self.processTrackedPoint(trackingPoint, timestamp: timestamp, depthData: smoothedDepth, camera: camera)
+            }
         }
     }
 }

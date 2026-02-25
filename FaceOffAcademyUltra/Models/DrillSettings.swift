@@ -10,10 +10,14 @@ nonisolated struct DrillSettings: Codable, Sendable {
     var playTimeAfterWhistle: Double = 2.0
 
     var randomDownToSetTime: Double {
-        Double.random(in: minDownToSetTime...maxDownToSetTime)
+        let lo = min(minDownToSetTime, maxDownToSetTime)
+        let hi = max(minDownToSetTime, maxDownToSetTime)
+        return Double.random(in: lo...hi)
     }
 
     var randomSetToWhistleTime: Double {
-        return Double.random(in: minSetToWhistleTime...maxSetToWhistleTime)
+        let lo = min(minSetToWhistleTime, maxSetToWhistleTime)
+        let hi = max(minSetToWhistleTime, maxSetToWhistleTime)
+        return Double.random(in: lo...hi)
     }
 }

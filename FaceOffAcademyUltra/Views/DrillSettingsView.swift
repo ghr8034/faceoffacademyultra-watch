@@ -159,6 +159,11 @@ struct DrillSettingsView: View {
                     }
                     Slider(value: $settings.minDownToSetTime, in: 0.5...10, step: 0.5)
                         .tint(FOATheme.gold)
+                        .onChange(of: settings.minDownToSetTime) { _, newVal in
+                            if newVal > settings.maxDownToSetTime {
+                                settings.maxDownToSetTime = newVal
+                            }
+                        }
                 }
 
                 VStack(spacing: 8) {
@@ -174,6 +179,11 @@ struct DrillSettingsView: View {
                     }
                     Slider(value: $settings.maxDownToSetTime, in: 0.5...10, step: 0.5)
                         .tint(FOATheme.gold)
+                        .onChange(of: settings.maxDownToSetTime) { _, newVal in
+                            if newVal < settings.minDownToSetTime {
+                                settings.minDownToSetTime = newVal
+                            }
+                        }
                 }
             }
         }
@@ -213,6 +223,11 @@ struct DrillSettingsView: View {
                         }
                         Slider(value: $settings.minSetToWhistleTime, in: 0.5...7, step: 0.5)
                             .tint(FOATheme.gold)
+                            .onChange(of: settings.minSetToWhistleTime) { _, newVal in
+                                if newVal > settings.maxSetToWhistleTime {
+                                    settings.maxSetToWhistleTime = newVal
+                                }
+                            }
                     }
 
                     VStack(spacing: 8) {
@@ -228,6 +243,11 @@ struct DrillSettingsView: View {
                         }
                         Slider(value: $settings.maxSetToWhistleTime, in: 0.5...7, step: 0.5)
                             .tint(FOATheme.gold)
+                            .onChange(of: settings.maxSetToWhistleTime) { _, newVal in
+                                if newVal < settings.minSetToWhistleTime {
+                                    settings.minSetToWhistleTime = newVal
+                                }
+                            }
                     }
                 }
             }

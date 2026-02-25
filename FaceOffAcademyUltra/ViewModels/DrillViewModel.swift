@@ -48,6 +48,7 @@ class DrillViewModel {
                 phase = .sessionComplete
                 saveDrillSession()
             }
+            timerTask?.cancel()
             isRunning = false
         }
     }
