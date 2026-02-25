@@ -255,7 +255,7 @@ struct GameLogEntryView: View {
 
         if isNewGame {
             let email = authService.currentUserEmail
-            let userName = storageService.profile.name
+            let userName = storageService.profile.fullName
             let state = storageService.profile.state
             let highlights = storageService.profile.highlightLinks
             Task {

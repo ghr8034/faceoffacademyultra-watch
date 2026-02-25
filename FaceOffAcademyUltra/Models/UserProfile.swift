@@ -1,7 +1,12 @@
 import Foundation
 
 nonisolated struct UserProfile: Codable, Sendable {
-    var name: String = ""
+    var firstName: String = ""
+    var lastName: String = ""
+
+    var fullName: String {
+        [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")
+    }
     var email: String = ""
     var cellPhone: String = ""
     var state: String = ""

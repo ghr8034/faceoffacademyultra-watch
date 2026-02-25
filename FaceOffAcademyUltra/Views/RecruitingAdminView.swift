@@ -13,7 +13,7 @@ struct RecruitingAdminView: View {
     private var filteredProfiles: [PlayerProfilePayload] {
         supabaseService.playerProfiles.filter { profile in
             let matchesSearch = searchText.isEmpty ||
-                profile.name.localizedStandardContains(searchText) ||
+                profile.fullName.localizedStandardContains(searchText) ||
                 profile.userEmail.localizedStandardContains(searchText) ||
                 profile.highSchool.localizedStandardContains(searchText) ||
                 profile.clubTeam.localizedStandardContains(searchText)
@@ -164,13 +164,13 @@ struct RecruitingAdminView: View {
                     .fill(FOATheme.gold.opacity(0.2))
                     .frame(width: 40, height: 40)
                     .overlay {
-                        Text(playerInitials(player.name))
+                        Text(playerInitials(player))
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(FOATheme.gold)
                     }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.name.isEmpty ? player.userEmail : player.name)
+                    Text(player.fullName.isEmpty ? player.userEmail : player.fullName)
                         .font(.subheadline.bold())
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -232,11 +232,10 @@ struct RecruitingAdminView: View {
         .clipShape(.rect(cornerRadius: 10))
     }
 
-    private func playerInitials(_ name: String) -> String {
-        let components = name.split(separator: " ")
-        let first = components.first?.prefix(1) ?? ""
-        let last = components.count > 1 ? components.last?.prefix(1) ?? "" : ""
-        let result = "\(first)\(last)".uppercased()
+    private func playerInitials(_ player: PlayerProfilePayload) -> String {
+        let f = player.firstName.prefix(1)
+        let l = player.lastName.prefix(1)
+        let result = "\(f)\(l)".uppercased()
         return result.isEmpty ? "?" : result
     }
 }
@@ -284,7 +283,7 @@ struct PlayerDetailSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
 
-            Text(player.name.isEmpty ? "No Name" : player.name)
+            Text(player.fullName.isEmpty ? "No Name" : player.fullName)
                 .font(.title2.bold())
                 .foregroundStyle(.white)
 
@@ -437,10 +436,9 @@ struct PlayerDetailSheet: View {
     }
 
     private var initials: String {
-        let components = player.name.split(separator: " ")
-        let first = components.first?.prefix(1) ?? ""
-        let last = components.count > 1 ? components.last?.prefix(1) ?? "" : ""
-        let result = "\(first)\(last)".uppercased()
+        let f = player.firstName.prefix(1)
+        let l = player.lastName.prefix(1)
+        let result = "\(f)\(l)".uppercased()
         return result.isEmpty ? "?" : result
     }
 }

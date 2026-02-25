@@ -239,7 +239,8 @@ class SupabaseService {
         let payload = PlayerProfilePayload(
             id: nil,
             userEmail: email,
-            name: profile.name,
+            firstName: profile.firstName,
+            lastName: profile.lastName,
             cellPhone: profile.cellPhone,
             contactEmail: profile.contactEmail,
             state: profile.state,
@@ -374,7 +375,12 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
 nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
     var id: UUID?
     let userEmail: String
-    let name: String
+    let firstName: String
+    let lastName: String
+
+    var fullName: String {
+        [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")
+    }
     let cellPhone: String
     let contactEmail: String
     let state: String
@@ -393,7 +399,8 @@ nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
     nonisolated enum CodingKeys: String, CodingKey {
         case id
         case userEmail = "user_email"
-        case name
+        case firstName = "first_name"
+        case lastName = "last_name"
         case cellPhone = "cell_phone"
         case contactEmail = "contact_email"
         case state
@@ -414,7 +421,8 @@ nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         if let id { try container.encode(id, forKey: .id) }
         try container.encode(userEmail, forKey: .userEmail)
-        try container.encode(name, forKey: .name)
+        try container.encode(firstName, forKey: .firstName)
+        try container.encode(lastName, forKey: .lastName)
         try container.encode(cellPhone, forKey: .cellPhone)
         try container.encode(contactEmail, forKey: .contactEmail)
         try container.encode(state, forKey: .state)

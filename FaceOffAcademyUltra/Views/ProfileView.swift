@@ -6,7 +6,8 @@ struct ProfileView: View {
     let authService: AuthService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
-    @State private var name: String = ""
+    @State private var firstName: String = ""
+    @State private var lastName: String = ""
     @State private var email: String = ""
     @State private var cellPhone: String = ""
     @State private var selectedState: String = ""
@@ -107,7 +108,8 @@ struct ProfileView: View {
             .animation(.spring(duration: 0.3), value: showSaveError)
             .onAppear {
                 let profile = storageService.profile
-                name = profile.name
+                firstName = profile.firstName
+                lastName = profile.lastName
                 email = profile.email
                 cellPhone = profile.cellPhone
                 selectedState = profile.state
@@ -172,8 +174,8 @@ struct ProfileView: View {
                 }
             }
 
-            if !name.isEmpty {
-                Text(name)
+            if !firstName.isEmpty || !lastName.isEmpty {
+                Text([firstName, lastName].filter { !$0.isEmpty }.joined(separator: " "))
                     .font(.title2.bold())
                     .foregroundStyle(.white)
             }
@@ -192,10 +194,9 @@ struct ProfileView: View {
     }
 
     private var initials: String {
-        let components = name.split(separator: " ")
-        let first = components.first?.prefix(1) ?? ""
-        let last = components.count > 1 ? components.last?.prefix(1) ?? "" : ""
-        let result = "\(first)\(last)".uppercased()
+        let f = firstName.prefix(1)
+        let l = lastName.prefix(1)
+        let result = "\(f)\(l)".uppercased()
         return result.isEmpty ? "?" : result
     }
 
@@ -204,8 +205,11 @@ struct ProfileView: View {
             sectionHeader("Personal Info")
 
             VStack(spacing: 12) {
-                profileField(icon: "person.fill", placeholder: "Full Name", text: $name)
-                    .textContentType(.name)
+                profileField(icon: "person.fill", placeholder: "First Name", text: $firstName)
+                    .textContentType(.givenName)
+
+                profileField(icon: "person.fill", placeholder: "Last Name", text: $lastName)
+                    .textContentType(.familyName)
 
                 profileField(icon: "phone.fill", placeholder: "Cell Phone", text: $cellPhone)
                     .textContentType(.telephoneNumber)
@@ -389,7 +393,8 @@ struct ProfileView: View {
 
     private func saveProfile() {
         var profile = storageService.profile
-        profile.name = name.trimmingCharacters(in: .whitespaces)
+        profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
+        profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
         profile.email = authService.currentUserEmail
         profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
         profile.state = selectedState
