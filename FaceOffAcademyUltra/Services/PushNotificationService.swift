@@ -9,6 +9,9 @@ class PushNotificationService: NSObject {
     var errorMessage: String?
 
     private let baseURL: String = {
+        if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
+            return url
+        }
         if let url = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String, !url.isEmpty {
             return url
         }

@@ -9,7 +9,8 @@ class SupabaseService {
     var isLoading: Bool = false
     var errorMessage: String?
 
-    func syncSession(_ session: DrillSession, email: String, userName: String, state: String) async {
+    @discardableResult
+    func syncSession(_ session: DrillSession, email: String, userName: String, state: String) async -> Bool {
         do {
             let payload = SessionPayload(
                 userEmail: email,
@@ -24,8 +25,10 @@ class SupabaseService {
                 .insert(payload)
                 .execute()
             await upsertLeaderboard(email: email, userName: userName, state: state, session: session)
+            return true
         } catch {
             errorMessage = "Sync failed: \(error.localizedDescription)"
+            return false
         }
     }
 
@@ -151,7 +154,8 @@ class SupabaseService {
 
     var playerProfiles: [PlayerProfilePayload] = []
 
-    func syncPlayerProfile(email: String, profile: UserProfile) async {
+    @discardableResult
+    func syncPlayerProfile(email: String, profile: UserProfile) async -> Bool {
         let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
         let payload = PlayerProfilePayload(
             id: nil,
@@ -177,8 +181,10 @@ class SupabaseService {
                 .from("player_profiles")
                 .upsert(payload, onConflict: "user_email")
                 .execute()
+            return true
         } catch {
             errorMessage = "Profile sync failed: \(error.localizedDescription)"
+            return false
         }
     }
 

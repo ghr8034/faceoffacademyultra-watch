@@ -405,12 +405,11 @@ struct ProfileView: View {
         savedTrigger.toggle()
 
         Task {
-            supabaseService.errorMessage = nil
-            await supabaseService.syncPlayerProfile(
+            let success = await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
-            if let error = supabaseService.errorMessage {
+            if !success, let error = supabaseService.errorMessage {
                 saveErrorMessage = error
                 showSaveError = true
                 try? await Task.sleep(for: .seconds(3))
