@@ -62,7 +62,7 @@
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
+			target = XXEB22527E540F69DC7E8BXX /* FaceOffAcademyUltra */;
 		};
 		XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -231,9 +231,9 @@
 			productReference = 105FC5932E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		XXEB22527E540F69DC7E8BXX /* FOAWidget */ = {
+		XXEB22527E540F69DC7E8BXX /* FaceOffAcademyUltra */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */;
+			buildConfigurationList = XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */;
 			buildPhases = (
 				XXE0FD6AFA7551401BFCEBXX /* Sources */,
 				XX75B8358D2242CEB782C5XX /* Frameworks */,
@@ -243,8 +243,8 @@
 			);
 			dependencies = (
 			);
-			name = FOAWidget;
-			productName = FOAWidget;
+			name = FaceOffAcademyUltra;
+			productName = FaceOffAcademyUltra;
 			productReference = XX234FA3661989C62E28B1XX /* FOAWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 			fileSystemSynchronizedGroups = (
@@ -291,7 +291,7 @@
 				105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
 				105FC5882E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
 				105FC5922E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
-				XXEB22527E540F69DC7E8BXX /* FOAWidget */,
+				XXEB22527E540F69DC7E8BXX /* FaceOffAcademyUltra */,
 			);
 			packageReferences = (
 				XX20EB7F6EA71E9F2E096CXX /* XCRemoteSwiftPackageReference "supabase-swift" */,
@@ -374,7 +374,7 @@
 		};
 		XXD859C83ED7B1F2648B7DXX /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
+			target = XXEB22527E540F69DC7E8BXX /* FaceOffAcademyUltra */;
 			targetProxy = XX53A0184B76C68BEAC839XX /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -750,7 +750,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */ = {
+		XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				XXA1C24ED1A751A3412D4FXX /* Debug */,
