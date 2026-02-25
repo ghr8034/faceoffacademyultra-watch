@@ -30,6 +30,9 @@ struct DrillSettingsView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
+                        if let val = Int(repsText), val >= 1 {
+                            settings.numberOfReps = min(val, 500)
+                        }
                         storageService.saveSettings(settings)
                         dismiss()
                     }
@@ -39,6 +42,7 @@ struct DrillSettingsView: View {
             }
             .onAppear {
                 settings = storageService.savedSettings
+                repsText = "\(settings.numberOfReps)"
             }
         }
     }
@@ -130,9 +134,6 @@ struct DrillSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        }
-        .onAppear {
-            repsText = "\(settings.numberOfReps)"
         }
     }
 
