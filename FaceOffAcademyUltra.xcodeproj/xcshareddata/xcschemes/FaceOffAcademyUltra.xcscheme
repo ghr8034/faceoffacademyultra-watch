@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "105FC5792E9EAD3100EA8BCF"
-               BuildableName = "FaceoffacademyultraClone2.app"
-               BlueprintName = "FaceoffacademyultraClone2"
-               ReferencedContainer = "container:FaceoffacademyultraClone2.xcodeproj">
+               BuildableName = "FaceOffAcademyUltra.app"
+               BlueprintName = "FaceOffAcademyUltra"
+               ReferencedContainer = "container:FaceOffAcademyUltra.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -45,9 +45,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "105FC5792E9EAD3100EA8BCF"
-            BuildableName = "FaceoffacademyultraClone2.app"
-            BlueprintName = "FaceoffacademyultraClone2"
-            ReferencedContainer = "container:FaceoffacademyultraClone2.xcodeproj">
+            BuildableName = "FaceOffAcademyUltra.app"
+            BlueprintName = "FaceOffAcademyUltra"
+            ReferencedContainer = "container:FaceOffAcademyUltra.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -62,9 +62,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "105FC5792E9EAD3100EA8BCF"
-            BuildableName = "FaceoffacademyultraClone2.app"
-            BlueprintName = "FaceoffacademyultraClone2"
-            ReferencedContainer = "container:FaceoffacademyultraClone2.xcodeproj">
+            BuildableName = "FaceOffAcademyUltra.app"
+            BlueprintName = "FaceOffAcademyUltra"
+            ReferencedContainer = "container:FaceOffAcademyUltra.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
