@@ -4,6 +4,9 @@ struct GameLogEntryView: View {
     let viewModel: PlayerStatsViewModel
     let seasonIndex: Int
     let existingGame: GameLog?
+    let supabaseService: SupabaseService
+    let authService: AuthService
+    let storageService: StorageService
 
     @State private var date: Date = Date()
     @State private var opponent: String = ""
@@ -15,10 +18,13 @@ struct GameLogEntryView: View {
     @State private var notes: String = ""
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil) {
+    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil, supabaseService: SupabaseService, authService: AuthService, storageService: StorageService) {
         self.viewModel = viewModel
         self.seasonIndex = seasonIndex
         self.existingGame = existingGame
+        self.supabaseService = supabaseService
+        self.authService = authService
+        self.storageService = storageService
     }
 
     private var foLost: Int {
@@ -240,11 +246,27 @@ struct GameLogEntryView: View {
             notes: notes.trimmingCharacters(in: .whitespaces)
         )
 
-        if existingGame != nil {
-            viewModel.updateGame(game, inSeasonAt: seasonIndex)
-        } else {
+        let isNewGame = existingGame == nil
+        if isNewGame {
             viewModel.addGame(game, toSeasonAt: seasonIndex)
+        } else {
+            viewModel.updateGame(game, inSeasonAt: seasonIndex)
         }
+
+        if isNewGame {
+            let email = authService.currentUserEmail
+            let userName = storageService.profile.name
+            let state = storageService.profile.state
+            Task {
+                await supabaseService.syncGameStats(
+                    email: email,
+                    userName: userName,
+                    state: state,
+                    game: game
+                )
+            }
+        }
+
         dismiss()
     }
 }

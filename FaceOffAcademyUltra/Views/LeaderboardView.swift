@@ -41,22 +41,25 @@ struct LeaderboardView: View {
 
     private var filterBar: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                ForEach(LeaderboardFilter.allCases, id: \.self) { filter in
-                    Button {
-                        withAnimation(.spring(duration: 0.3)) { selectedFilter = filter }
-                    } label: {
-                        Text(filter.title)
-                            .font(.caption.bold())
-                            .foregroundStyle(selectedFilter == filter ? .black : .white.opacity(0.7))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(selectedFilter == filter ? FOATheme.gold : FOATheme.cardBackground)
-                            .clipShape(.capsule)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(LeaderboardFilter.allCases, id: \.self) { filter in
+                        Button {
+                            withAnimation(.spring(duration: 0.3)) { selectedFilter = filter }
+                        } label: {
+                            Text(filter.title)
+                                .font(.caption.bold())
+                                .foregroundStyle(selectedFilter == filter ? .black : .white.opacity(0.7))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(selectedFilter == filter ? FOATheme.gold : FOATheme.cardBackground)
+                                .clipShape(.capsule)
+                        }
+                        .sensoryFeedback(.selection, trigger: selectedFilter)
                     }
-                    .sensoryFeedback(.selection, trigger: selectedFilter)
                 }
             }
+            .contentMargins(.horizontal, 0)
 
             if !availableStates.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -227,6 +230,17 @@ struct LeaderboardView: View {
             entries.sort { $0.totalMinutes > $1.totalMinutes }
         case .sessions:
             entries.sort { $0.totalSessions > $1.totalSessions }
+        case .foWins:
+            entries.sort { $0.foWins > $1.foWins }
+        case .foPercent:
+            entries = entries.filter { $0.foAttempts > 0 }
+            entries.sort { $0.foPercentage > $1.foPercentage }
+        case .groundBalls:
+            entries.sort { $0.groundBalls > $1.groundBalls }
+        case .goals:
+            entries.sort { $0.goals > $1.goals }
+        case .assists:
+            entries.sort { $0.assists > $1.assists }
         }
         return entries
     }
@@ -241,6 +255,11 @@ struct LeaderboardView: View {
         case .reps: return "\(entry.totalReps) reps"
         case .minutes: return String(format: "%.0fm", entry.totalMinutes)
         case .sessions: return "\(entry.totalSessions)"
+        case .foWins: return "\(entry.foWins) W"
+        case .foPercent: return String(format: "%.1f%%", entry.foPercentage)
+        case .groundBalls: return "\(entry.groundBalls) GB"
+        case .goals: return "\(entry.goals) G"
+        case .assists: return "\(entry.assists) A"
         }
     }
 
@@ -254,13 +273,18 @@ struct LeaderboardView: View {
 }
 
 nonisolated enum LeaderboardFilter: CaseIterable, Sendable {
-    case reps, minutes, sessions
+    case reps, minutes, sessions, foWins, foPercent, groundBalls, goals, assists
 
     var title: String {
         switch self {
         case .reps: return "Reps"
         case .minutes: return "Minutes"
         case .sessions: return "Sessions"
+        case .foWins: return "FO Wins"
+        case .foPercent: return "FO%"
+        case .groundBalls: return "GB"
+        case .goals: return "Goals"
+        case .assists: return "Assists"
         }
     }
 }

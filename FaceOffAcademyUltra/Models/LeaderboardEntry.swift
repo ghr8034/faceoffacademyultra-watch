@@ -9,6 +9,16 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
     let totalMinutes: Double
     let totalSessions: Int
     let lastActive: Date?
+    let foWins: Int
+    let foAttempts: Int
+    let groundBalls: Int
+    let goals: Int
+    let assists: Int
+
+    var foPercentage: Double {
+        guard foAttempts > 0 else { return 0 }
+        return (Double(foWins) / Double(foAttempts)) * 100
+    }
 
     nonisolated enum CodingKeys: String, CodingKey {
         case id
@@ -19,5 +29,27 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
         case lastActive = "last_active"
+        case foWins = "fo_wins"
+        case foAttempts = "fo_attempts"
+        case groundBalls = "ground_balls"
+        case goals
+        case assists
+    }
+
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        userEmail = try container.decode(String.self, forKey: .userEmail)
+        userName = try container.decode(String.self, forKey: .userName)
+        state = try container.decode(String.self, forKey: .state)
+        totalReps = try container.decode(Int.self, forKey: .totalReps)
+        totalMinutes = try container.decode(Double.self, forKey: .totalMinutes)
+        totalSessions = try container.decode(Int.self, forKey: .totalSessions)
+        lastActive = try container.decodeIfPresent(Date.self, forKey: .lastActive)
+        foWins = try container.decodeIfPresent(Int.self, forKey: .foWins) ?? 0
+        foAttempts = try container.decodeIfPresent(Int.self, forKey: .foAttempts) ?? 0
+        groundBalls = try container.decodeIfPresent(Int.self, forKey: .groundBalls) ?? 0
+        goals = try container.decodeIfPresent(Int.self, forKey: .goals) ?? 0
+        assists = try container.decodeIfPresent(Int.self, forKey: .assists) ?? 0
     }
 }

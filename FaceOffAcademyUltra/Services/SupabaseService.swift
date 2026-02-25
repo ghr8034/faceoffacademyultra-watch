@@ -48,7 +48,12 @@ class SupabaseService {
                     totalReps: entry.totalReps + session.completedReps,
                     totalMinutes: entry.totalMinutes + (session.durationSeconds / 60.0),
                     totalSessions: entry.totalSessions + 1,
-                    lastActive: ISO8601DateFormatter().string(from: Date())
+                    lastActive: ISO8601DateFormatter().string(from: Date()),
+                    foWins: entry.foWins,
+                    foAttempts: entry.foAttempts,
+                    groundBalls: entry.groundBalls,
+                    goals: entry.goals,
+                    assists: entry.assists
                 )
                 try await supabase
                     .from("leaderboard")
@@ -63,7 +68,12 @@ class SupabaseService {
                     totalReps: session.completedReps,
                     totalMinutes: session.durationSeconds / 60.0,
                     totalSessions: 1,
-                    lastActive: ISO8601DateFormatter().string(from: Date())
+                    lastActive: ISO8601DateFormatter().string(from: Date()),
+                    foWins: 0,
+                    foAttempts: 0,
+                    groundBalls: 0,
+                    goals: 0,
+                    assists: 0
                 )
                 try await supabase
                     .from("leaderboard")
@@ -72,6 +82,59 @@ class SupabaseService {
             }
         } catch {
             errorMessage = "Leaderboard update failed: \(error.localizedDescription)"
+        }
+    }
+
+    func syncGameStats(email: String, userName: String, state: String, game: GameLog) async {
+        do {
+            let existing: [LeaderboardEntry] = try await supabase
+                .from("leaderboard")
+                .select()
+                .eq("user_email", value: email)
+                .execute()
+                .value
+
+            if let entry = existing.first {
+                let updated = LeaderboardUpdate(
+                    userName: userName,
+                    state: state,
+                    totalReps: entry.totalReps,
+                    totalMinutes: entry.totalMinutes,
+                    totalSessions: entry.totalSessions,
+                    lastActive: ISO8601DateFormatter().string(from: Date()),
+                    foWins: entry.foWins + game.faceoffsWon,
+                    foAttempts: entry.foAttempts + game.faceoffAttempts,
+                    groundBalls: entry.groundBalls + game.groundBalls,
+                    goals: entry.goals + game.goals,
+                    assists: entry.assists + game.assists
+                )
+                try await supabase
+                    .from("leaderboard")
+                    .update(updated)
+                    .eq("user_email", value: email)
+                    .execute()
+            } else {
+                let newEntry = LeaderboardInsert(
+                    userEmail: email,
+                    userName: userName,
+                    state: state,
+                    totalReps: 0,
+                    totalMinutes: 0,
+                    totalSessions: 0,
+                    lastActive: ISO8601DateFormatter().string(from: Date()),
+                    foWins: game.faceoffsWon,
+                    foAttempts: game.faceoffAttempts,
+                    groundBalls: game.groundBalls,
+                    goals: game.goals,
+                    assists: game.assists
+                )
+                try await supabase
+                    .from("leaderboard")
+                    .insert(newEntry)
+                    .execute()
+            }
+        } catch {
+            errorMessage = "Game stats sync failed: \(error.localizedDescription)"
         }
     }
 
@@ -229,6 +292,11 @@ nonisolated struct LeaderboardUpdate: Encodable, Sendable {
     let totalMinutes: Double
     let totalSessions: Int
     let lastActive: String
+    let foWins: Int
+    let foAttempts: Int
+    let groundBalls: Int
+    let goals: Int
+    let assists: Int
 
     nonisolated enum CodingKeys: String, CodingKey {
         case userName = "user_name"
@@ -237,6 +305,11 @@ nonisolated struct LeaderboardUpdate: Encodable, Sendable {
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
         case lastActive = "last_active"
+        case foWins = "fo_wins"
+        case foAttempts = "fo_attempts"
+        case groundBalls = "ground_balls"
+        case goals
+        case assists
     }
 }
 
@@ -248,6 +321,11 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
     let totalMinutes: Double
     let totalSessions: Int
     let lastActive: String
+    let foWins: Int
+    let foAttempts: Int
+    let groundBalls: Int
+    let goals: Int
+    let assists: Int
 
     nonisolated enum CodingKeys: String, CodingKey {
         case userEmail = "user_email"
@@ -257,6 +335,11 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
         case lastActive = "last_active"
+        case foWins = "fo_wins"
+        case foAttempts = "fo_attempts"
+        case groundBalls = "ground_balls"
+        case goals
+        case assists
     }
 }
 

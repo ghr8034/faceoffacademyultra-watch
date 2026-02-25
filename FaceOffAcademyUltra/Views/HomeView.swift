@@ -75,7 +75,7 @@ struct HomeView: View {
                 FOAPlusWebView()
             }
             .sheet(isPresented: $showPlayerStats) {
-                PlayerStatsView()
+                PlayerStatsView(supabaseService: supabaseService, authService: authService, storageService: storageService)
             }
             .sheet(isPresented: $showReminders) {
                 TechniqueReminderView(reminderService: reminderService)

@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct PlayerStatsView: View {
+    let supabaseService: SupabaseService
+    let authService: AuthService
+    let storageService: StorageService
     @State private var viewModel = PlayerStatsViewModel()
     @State private var showAddGame: Bool = false
     @State private var showAddSeason: Bool = false
@@ -49,11 +52,11 @@ struct PlayerStatsView: View {
             }
             .sheet(isPresented: $showAddGame) {
                 if !viewModel.seasons.isEmpty {
-                    GameLogEntryView(viewModel: viewModel, seasonIndex: viewModel.selectedSeasonIndex)
+                    GameLogEntryView(viewModel: viewModel, seasonIndex: viewModel.selectedSeasonIndex, supabaseService: supabaseService, authService: authService, storageService: storageService)
                 }
             }
             .sheet(item: $editingGame) { game in
-                GameLogEntryView(viewModel: viewModel, seasonIndex: viewModel.selectedSeasonIndex, existingGame: game)
+                GameLogEntryView(viewModel: viewModel, seasonIndex: viewModel.selectedSeasonIndex, existingGame: game, supabaseService: supabaseService, authService: authService, storageService: storageService)
             }
             .alert("Add Season", isPresented: $showAddSeason) {
                 TextField("Year", value: $newSeasonYear, format: .number)
