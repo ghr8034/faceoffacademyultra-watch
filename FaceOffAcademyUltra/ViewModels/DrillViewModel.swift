@@ -46,6 +46,7 @@ class DrillViewModel {
             }
             if !Task.isCancelled {
                 phase = .sessionComplete
+                audioService.playSessionComplete()
                 saveDrillSession()
             }
             timerTask?.cancel()

@@ -9,6 +9,7 @@ class AudioService: NSObject {
     private var swizzlePlayer: AVAudioPlayer?
     private var silencePlayer: AVAudioPlayer?
     private var readyBeepPlayer: AVAudioPlayer?
+    private var sessionCompletePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
@@ -82,6 +83,11 @@ class AudioService: NSObject {
             swizzlePlayer = try? AVAudioPlayer(contentsOf: url)
             swizzlePlayer?.volume = 1.0
             swizzlePlayer?.prepareToPlay()
+        }
+        if sessionCompletePlayer == nil, let url = findAudioFile(named: "session_complete", ext: "m4a") {
+            sessionCompletePlayer = try? AVAudioPlayer(contentsOf: url)
+            sessionCompletePlayer?.volume = 1.0
+            sessionCompletePlayer?.prepareToPlay()
         }
     }
 
@@ -310,12 +316,32 @@ class AudioService: NSObject {
         speakWord("Swizzle")
     }
 
+    func playSessionComplete() {
+        if playPreloaded(sessionCompletePlayer, label: "SESSION_COMPLETE") { return }
+        if let url = findAudioFile(named: "session_complete", ext: "m4a") {
+            do {
+                let player = try AVAudioPlayer(contentsOf: url)
+                sessionCompletePlayer = player
+                player.volume = 1.0
+                player.prepareToPlay()
+                if player.play() {
+                    lastPlayedSound = "SESSION_COMPLETE \u{1F50A}"
+                    audioPlaybackConfirmed = true
+                    return
+                }
+            } catch {
+                print("[AudioService] Session complete play error: \(error)")
+            }
+        }
+    }
+
     func stopAll() {
         downPlayer?.stop()
         setPlayer?.stop()
         swizzlePlayer?.stop()
         whistlePlayer?.stop()
         readyBeepPlayer?.stop()
+        sessionCompletePlayer?.stop()
         synthesizer.stopSpeaking(at: .immediate)
         stopSilenceKeepAlive()
         sessionActivated = false
@@ -324,6 +350,7 @@ class AudioService: NSObject {
         swizzlePlayer = nil
         whistlePlayer = nil
         readyBeepPlayer = nil
+        sessionCompletePlayer = nil
         lastPlayedSound = ""
         audioPlaybackConfirmed = false
     }
