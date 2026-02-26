@@ -126,7 +126,9 @@ struct ProfileView: View {
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    authService.signOut()
+                    Task { @MainActor in
+                        authService.signOut()
+                    }
                 }
             } message: {
                 Text("Are you sure you want to sign out?")

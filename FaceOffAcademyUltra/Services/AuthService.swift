@@ -109,11 +109,13 @@ class AuthService {
     }
 
     func signOut() {
-        isAuthenticated = false
-        isEmailVerified = false
+        UserDefaults.standard.removeObject(forKey: currentUserKey)
+        UserDefaults.standard.synchronize()
         currentUserEmail = ""
         verificationCode = ""
-        UserDefaults.standard.removeObject(forKey: currentUserKey)
+        errorMessage = nil
+        isEmailVerified = false
+        isAuthenticated = false
     }
 
     private func isValidEmail(_ email: String) -> Bool {

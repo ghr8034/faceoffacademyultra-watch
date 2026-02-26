@@ -6,6 +6,7 @@ struct RootView: View {
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
     @State private var showSignUp: Bool = true
+    @State private var wasAuthenticated: Bool = false
 
     var body: some View {
         Group {
@@ -48,5 +49,13 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.4), value: authService.isAuthenticated)
         .animation(.easeInOut(duration: 0.4), value: authService.isEmailVerified)
+        .onChange(of: authService.isAuthenticated) { oldValue, newValue in
+            if oldValue && !newValue {
+                showSignUp = false
+            }
+        }
+        .onAppear {
+            wasAuthenticated = authService.isAuthenticated
+        }
     }
 }
