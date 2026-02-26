@@ -326,16 +326,16 @@ struct GameDayView: View {
 
     private var noGamesState: some View {
         VStack(spacing: 12) {
-            Image(systemName: "calendar.badge.exclamationmark")
+            Image(systemName: "sportscourt")
                 .font(.title)
-                .foregroundStyle(.white.opacity(0.25))
-            Text("No games scheduled")
+                .foregroundStyle(FOATheme.gold.opacity(0.4))
+            Text("No games today")
                 .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(.white.opacity(0.5))
-            Text("Try a different date")
+                .fontWeight(.semibold)
+                .foregroundStyle(.white.opacity(0.6))
+            Text("Great opportunity to prepare")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.3))
+                .foregroundStyle(.white.opacity(0.35))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 48)

@@ -331,9 +331,6 @@ class GameDayViewModel {
             let backendGames = await backendTask
 
             let merged = mergeWithBackendScores(primary: ncaaGames, backend: backendGames)
-            guard !merged.isEmpty else {
-                throw URLError(.badServerResponse)
-            }
             return await fetchInlineFaceoffStats(for: merged)
         }
 
@@ -351,9 +348,7 @@ class GameDayViewModel {
         let ncaaGames = await ncaaTask
         let backendGames = await backendTask
 
-        guard !espnGames.isEmpty || !ncaaGames.isEmpty || !backendGames.isEmpty else {
-            throw URLError(.badServerResponse)
-        }
+
 
         var ncaaByTeamPair: [String: GameMatchup] = [:]
         for g in ncaaGames {
