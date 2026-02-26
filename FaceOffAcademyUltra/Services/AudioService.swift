@@ -14,7 +14,7 @@ class AudioService: NSObject {
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
     private var sessionActivated: Bool = false
-    private let drillVolume: Float = 1.25
+    private let drillVolume: Float = 1.5625
 
     override init() {
         super.init()
@@ -283,7 +283,7 @@ class AudioService: NSObject {
         let wavData = generateReadyBeepWAV()
         do {
             let player = try AVAudioPlayer(data: wavData)
-            player.volume = 0.7
+            player.volume = 0.875
             player.prepareToPlay()
             player.play()
             readyBeepPlayer = player
