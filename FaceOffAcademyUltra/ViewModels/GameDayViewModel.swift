@@ -375,6 +375,9 @@ class GameDayViewModel {
                     let fKey = teamPairKey(ncaaGame.homeTeam, ncaaGame.awayTeam)
                     matchedNCAAKeys.insert(fKey)
                     merged.append(mergeGames(ncaa: ncaaGame, espn: espnGame))
+                } else if !ncaaGames.isEmpty {
+                    // Only include unmatched ESPN games if they match an NCAA game for this division
+                    // Skip unmatched ESPN games - they're likely from a different division
                 } else {
                     merged.append(espnGame)
                 }
@@ -406,8 +409,6 @@ class GameDayViewModel {
     }
 
     private func mergeGames(ncaa: GameMatchup, espn: GameMatchup) -> GameMatchup {
-        let state = bestGameState(ncaa: ncaa.gameState, espn: espn.gameState)
-
         let flipped = isHomeAwayFlipped(ncaa: ncaa, espn: espn)
 
         let ncaaHome = flipped ? ncaa.awayTeam : ncaa.homeTeam
@@ -423,12 +424,29 @@ class GameDayViewModel {
         let ncaaHomeConf = flipped ? ncaa.awayConference : ncaa.homeConference
         let ncaaAwayConf = flipped ? ncaa.homeConference : ncaa.awayConference
 
-        let useESPNScore = espn.gameState != "pre" && !espn.homeScore.isEmpty
-        let useNCAAScore = ncaa.gameState != "pre" && !ncaaHomeScore.isEmpty
+        let espnIsLive = espn.gameState == "live"
+        let espnIsFinal = espn.gameState == "final"
+        let ncaaIsLive = ncaa.gameState == "live"
+        let ncaaIsFinal = ncaa.gameState == "final"
+
+        let state: String
+        if espnIsLive || ncaaIsLive {
+            state = "live"
+        } else if espnIsFinal || ncaaIsFinal {
+            state = "final"
+        } else {
+            state = "pre"
+        }
+
+        let useESPNScore = (espnIsLive || espnIsFinal) && !espn.homeScore.isEmpty
+        let useNCAAScore = (ncaaIsLive || ncaaIsFinal) && !ncaaHomeScore.isEmpty
 
         let homeScore: String
         let awayScore: String
-        if useESPNScore {
+        if useESPNScore && espnIsLive {
+            homeScore = espn.homeScore
+            awayScore = espn.awayScore
+        } else if useESPNScore {
             homeScore = espn.homeScore
             awayScore = espn.awayScore
         } else if useNCAAScore {
@@ -453,8 +471,8 @@ class GameDayViewModel {
             awayRank: ncaaAwayRank.isEmpty ? espn.awayRank : ncaaAwayRank,
             gameState: state,
             startTime: espn.startTime == "TBA" ? ncaa.startTime : espn.startTime,
-            currentPeriod: espn.currentPeriod.isEmpty ? ncaa.currentPeriod : espn.currentPeriod,
-            contestClock: espn.contestClock.isEmpty ? ncaa.contestClock : espn.contestClock,
+            currentPeriod: espnIsLive ? (espn.currentPeriod.isEmpty ? ncaa.currentPeriod : espn.currentPeriod) : (ncaa.currentPeriod.isEmpty ? espn.currentPeriod : ncaa.currentPeriod),
+            contestClock: espnIsLive ? (espn.contestClock.isEmpty ? ncaa.contestClock : espn.contestClock) : (ncaa.contestClock.isEmpty ? espn.contestClock : ncaa.contestClock),
             finalMessage: espn.finalMessage.isEmpty ? ncaa.finalMessage : espn.finalMessage,
             homeConference: ncaaHomeConf,
             awayConference: ncaaAwayConf,
@@ -472,13 +490,10 @@ class GameDayViewModel {
         let ncaaHomeNorm = normalizeTeam(ncaa.homeTeam)
         let ncaaAwayNorm = normalizeTeam(ncaa.awayTeam)
 
-        let espnHomeTokens = Set(espnHomeNorm.split(separator: " ").map(String.init))
-        let ncaaAwayTokens = Set(ncaaAwayNorm.split(separator: " ").map(String.init))
-
         if espnHomeNorm == ncaaHomeNorm { return false }
         if espnHomeNorm == ncaaAwayNorm { return true }
-        if ncaaAwayNorm.contains(espnHomeNorm) || espnHomeNorm.contains(ncaaAwayNorm) { return true }
-        if !espnHomeTokens.intersection(ncaaAwayTokens).isEmpty && espnHomeTokens.isDisjoint(with: Set(ncaaHomeNorm.split(separator: " ").map(String.init))) { return true }
+        if fuzzyTeamMatch(espnHomeNorm, ncaaHomeNorm) { return false }
+        if fuzzyTeamMatch(espnHomeNorm, ncaaAwayNorm) { return true }
         return false
     }
 
@@ -489,8 +504,7 @@ class GameDayViewModel {
         let eligibleGames = activeGames.filter { game in
             if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty { return true }
             if let contestId = game.backendContestId, !contestId.isEmpty { return true }
-            if selectedDivision != .d1 { return true }
-            return false
+            return true
         }
         guard !eligibleGames.isEmpty else { return games }
 
@@ -499,8 +513,9 @@ class GameDayViewModel {
                 group.addTask {
                     var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
-                    let gameId = game.ncaaGameID ?? game.id
-                    foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: gameId)
+                    if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty {
+                        foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+                    }
 
                     if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
                         foStats = await self.backendService.fetchFaceoffStats(contestId: contestId)
@@ -572,17 +587,31 @@ class GameDayViewModel {
             return true
         }
 
-        let aHomeTokens = Set(aHome.split(separator: " ").map(String.init))
-        let bHomeTokens = Set(bHome.split(separator: " ").map(String.init))
-        let aAwayTokens = Set(aAway.split(separator: " ").map(String.init))
-        let bAwayTokens = Set(bAway.split(separator: " ").map(String.init))
+        let homeMatchDirect = fuzzyTeamMatch(aHome, bHome)
+        let awayMatchDirect = fuzzyTeamMatch(aAway, bAway)
+        let crossHome = fuzzyTeamMatch(aHome, bAway)
+        let crossAway = fuzzyTeamMatch(aAway, bHome)
 
-        let homeMatch = !aHomeTokens.intersection(bHomeTokens).isEmpty || aHome.contains(bHome) || bHome.contains(aHome)
-        let awayMatch = !aAwayTokens.intersection(bAwayTokens).isEmpty || aAway.contains(bAway) || bAway.contains(aAway)
-        let crossMatch1 = (!aHomeTokens.intersection(bAwayTokens).isEmpty || aHome.contains(bAway) || bAway.contains(aHome)) &&
-                          (!aAwayTokens.intersection(bHomeTokens).isEmpty || aAway.contains(bHome) || bHome.contains(aAway))
+        return (homeMatchDirect && awayMatchDirect) || (crossHome && crossAway)
+    }
 
-        return (homeMatch && awayMatch) || crossMatch1
+    private func fuzzyTeamMatch(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        if a.isEmpty || b.isEmpty { return false }
+
+        if a.contains(b) || b.contains(a) { return true }
+
+        let aTokens = Set(a.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
+
+        let shared = aTokens.intersection(bTokens)
+        if shared.isEmpty { return false }
+
+        let smaller = min(aTokens.count, bTokens.count)
+        if smaller <= 1 {
+            return shared.count >= 1 && shared.first.map { $0.count >= 4 } == true
+        }
+        return shared.count >= 2 || (Double(shared.count) / Double(smaller) >= 0.6)
     }
 
     private func normalizeTeam(_ name: String) -> String {
