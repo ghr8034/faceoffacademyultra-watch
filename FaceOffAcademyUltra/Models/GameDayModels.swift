@@ -240,6 +240,7 @@ struct GameMatchup: Identifiable, Sendable {
     let totalFaceoffs: Int
     var ncaaGameID: String?
     var ncaaHomeIsESPNHome: Bool?
+    var backendContestId: String?
 
     var homeFOPercent: String {
         guard totalFaceoffs > 0 else { return "" }

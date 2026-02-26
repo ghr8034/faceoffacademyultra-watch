@@ -255,6 +255,60 @@ function parseFaceoffFromBoxscore(html: string): {
     teams[1].faceoffsLost = teams[0].faceoffsWon;
   }
 
+  const tableBlocks = html.split(/<table[^>]*>/i).slice(1);
+  for (const block of tableBlocks) {
+    const headerMatch = block.match(/<th[^>]*colspan[^>]*>([^<]+)/i);
+    const currentTeam = headerMatch ? headerMatch[1].trim() : "Unknown";
+
+    const headerRow = block.match(/<tr[^>]*>([\s\S]*?)<\/tr>/i);
+    if (!headerRow) continue;
+
+    const headers = [...headerRow[1].matchAll(/<t[hd][^>]*>([^<]*)<\/t[hd]>/gi)].map(
+      (m) => m[1].trim().toLowerCase()
+    );
+
+    const foWonIdx = headers.findIndex((h) => h === "fo won" || h === "fow" || h === "faceoffs won");
+    const foLostIdx = headers.findIndex((h) => h === "fo lost" || h === "fol" || h === "faceoffs lost");
+    const gbIdx = headers.findIndex((h) => h === "gb" || h === "ground balls");
+    const nameIdx = headers.findIndex((h) => h === "player" || h === "name" || h === "");
+
+    if (foWonIdx === -1 && foLostIdx === -1) continue;
+
+    const rows = [...block.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].slice(1);
+    for (const row of rows) {
+      const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+        (m) => m[1].replace(/<[^>]*>/g, "").trim()
+      );
+      if (cells.length < Math.max(foWonIdx, foLostIdx, 0) + 1) continue;
+
+      const foWon = foWonIdx >= 0 ? parseInt(cells[foWonIdx]) || 0 : 0;
+      const foLost = foLostIdx >= 0 ? parseInt(cells[foLostIdx]) || 0 : 0;
+      const gb = gbIdx >= 0 ? parseInt(cells[gbIdx]) || 0 : 0;
+
+      if (foWon === 0 && foLost === 0) continue;
+
+      let playerName = "Unknown";
+      const nameCell = row[1].match(/<a[^>]*>([^<]+)<\/a>/);
+      if (nameCell) {
+        playerName = nameCell[1].trim();
+      } else if (nameIdx >= 0 && cells[nameIdx]) {
+        playerName = cells[nameIdx];
+      } else if (cells[0]) {
+        playerName = cells[0];
+      }
+
+      if (playerName.toLowerCase() === "totals" || playerName.toLowerCase() === "team") continue;
+
+      players.push({
+        name: playerName,
+        team: currentTeam,
+        faceoffsWon: foWon,
+        faceoffsLost: foLost,
+        groundBalls: gb,
+      });
+    }
+  }
+
   return { teams, players };
 }
 

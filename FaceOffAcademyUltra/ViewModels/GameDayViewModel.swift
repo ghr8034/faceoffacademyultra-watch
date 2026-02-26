@@ -166,7 +166,10 @@ class GameDayViewModel {
         } else {
             ncaaId = await findNCAAGameID(for: game)
         }
-        guard let ncaaId, !ncaaId.isEmpty else {
+
+        let hasBackendContestId = game.backendContestId != nil && !game.backendContestId!.isEmpty
+
+        guard (ncaaId != nil && !ncaaId!.isEmpty) || hasBackendContestId else {
             if game.isLive || game.isFinal {
                 faceoffUnavailableReason = "NCAA game data not linked"
             }
@@ -175,18 +178,39 @@ class GameDayViewModel {
         }
         isLoadingFaceoff = true
 
-        let detail = try? await service.fetchGameDetail(gameID: ncaaId)
-        let hasStats = detail?.hasBoxscore == true || detail?.hasTeamStats == true
+        var ncaaHasStats = false
+        if let ncaaId, !ncaaId.isEmpty {
+            let detail = try? await service.fetchGameDetail(gameID: ncaaId)
+            ncaaHasStats = detail?.hasBoxscore == true || detail?.hasTeamStats == true
+        }
 
-        if !hasStats && (game.isLive || game.isFinal) {
+        if !ncaaHasStats && !hasBackendContestId && (game.isLive || game.isFinal) {
             faceoffUnavailableReason = "NCAA stats are delayed for this game. They may appear shortly."
             isLoadingFaceoff = false
             return
         }
 
-        faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil)
-        if faceoffPlayers.isEmpty && (game.isLive || game.isFinal) {
-            let foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+        if let ncaaId, !ncaaId.isEmpty, ncaaHasStats {
+            faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil)
+        }
+
+        if faceoffPlayers.isEmpty, let contestId = game.backendContestId, !contestId.isEmpty {
+            let backendPlayers = await backendService.fetchFaceoffPlayers(contestId: contestId)
+            if !backendPlayers.isEmpty {
+                faceoffPlayers = backendPlayers
+            }
+        }
+
+        if (game.isLive || game.isFinal) {
+            var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+            if let ncaaId, !ncaaId.isEmpty {
+                foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+            }
+
+            if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                foStats = await backendService.fetchFaceoffStats(contestId: contestId)
+            }
+
             if foStats.total > 0 {
                 if let idx = matchups.firstIndex(where: { $0.id == game.id }) {
                     let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
@@ -215,7 +239,8 @@ class GameDayViewModel {
                         awayFaceoffsWon: awayFO,
                         totalFaceoffs: foStats.total,
                         ncaaGameID: ncaaId,
-                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome
+                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
+                        backendContestId: game.backendContestId
                     )
                     selectedGame = matchups[idx]
                 }
@@ -437,7 +462,8 @@ class GameDayViewModel {
             awayFaceoffsWon: max(ncaa.awayFaceoffsWon, espn.awayFaceoffsWon),
             totalFaceoffs: max(ncaa.totalFaceoffs, espn.totalFaceoffs),
             ncaaGameID: ncaa.id,
-            ncaaHomeIsESPNHome: !flipped
+            ncaaHomeIsESPNHome: !flipped,
+            backendContestId: ncaa.backendContestId ?? espn.backendContestId
         )
     }
 
@@ -460,18 +486,26 @@ class GameDayViewModel {
         let activeGames = games.filter { ($0.gameState == "live" || $0.gameState == "final") && $0.totalFaceoffs == 0 }
         guard !activeGames.isEmpty else { return games }
 
-        let gamesWithNCAAIds = activeGames.filter { game in
+        let eligibleGames = activeGames.filter { game in
             if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty { return true }
+            if let contestId = game.backendContestId, !contestId.isEmpty { return true }
             if selectedDivision != .d1 { return true }
             return false
         }
-        guard !gamesWithNCAAIds.isEmpty else { return games }
+        guard !eligibleGames.isEmpty else { return games }
 
         let updated = await withTaskGroup(of: GameMatchup.self) { group in
-            for game in gamesWithNCAAIds {
+            for game in eligibleGames {
                 group.addTask {
+                    var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+
                     let gameId = game.ncaaGameID ?? game.id
-                    let foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: gameId)
+                    foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: gameId)
+
+                    if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                        foStats = await self.backendService.fetchFaceoffStats(contestId: contestId)
+                    }
+
                     guard foStats.total > 0 else { return game }
 
                     let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
@@ -501,7 +535,8 @@ class GameDayViewModel {
                         awayFaceoffsWon: awayFO,
                         totalFaceoffs: foStats.total,
                         ncaaGameID: game.ncaaGameID,
-                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome
+                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
+                        backendContestId: game.backendContestId
                     )
                 }
             }
@@ -654,7 +689,35 @@ class GameDayViewModel {
                         awayFaceoffsWon: max(existing.awayFaceoffsWon, backendGame.awayFaceoffsWon),
                         totalFaceoffs: max(existing.totalFaceoffs, backendGame.totalFaceoffs),
                         ncaaGameID: existing.ncaaGameID,
-                        ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome
+                        ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
+                        backendContestId: existing.backendContestId ?? backendGame.backendContestId
+                    )
+                } else if existing.backendContestId == nil, let bci = backendGame.backendContestId {
+                    result[idx] = GameMatchup(
+                        id: existing.id,
+                        homeTeam: existing.homeTeam,
+                        awayTeam: existing.awayTeam,
+                        homeScore: existing.homeScore,
+                        awayScore: existing.awayScore,
+                        homeColor: existing.homeColor,
+                        awayColor: existing.awayColor,
+                        homeRecord: existing.homeRecord,
+                        awayRecord: existing.awayRecord,
+                        homeRank: existing.homeRank,
+                        awayRank: existing.awayRank,
+                        gameState: existing.gameState,
+                        startTime: existing.startTime,
+                        currentPeriod: existing.currentPeriod,
+                        contestClock: existing.contestClock,
+                        finalMessage: existing.finalMessage,
+                        homeConference: existing.homeConference,
+                        awayConference: existing.awayConference,
+                        homeFaceoffsWon: existing.homeFaceoffsWon,
+                        awayFaceoffsWon: existing.awayFaceoffsWon,
+                        totalFaceoffs: existing.totalFaceoffs,
+                        ncaaGameID: existing.ncaaGameID,
+                        ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
+                        backendContestId: bci
                     )
                 }
             } else {

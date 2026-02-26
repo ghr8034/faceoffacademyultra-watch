@@ -107,12 +107,13 @@ nonisolated class BackendScoreService: Sendable {
                 awayFaceoffsWon: 0,
                 totalFaceoffs: 0,
                 ncaaGameID: nil,
-                ncaaHomeIsESPNHome: nil
+                ncaaHomeIsESPNHome: nil,
+                backendContestId: game.contestId.isEmpty ? nil : game.contestId
             )
         }
     }
 
-    func fetchFaceoffStats(contestId: String) async throws -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    func fetchFaceoffStats(contestId: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard isAvailable, !contestId.isEmpty else { return (0, 0, 0) }
 
         let urlString = "\(baseURL)/boxscore/\(contestId)"
@@ -121,17 +122,47 @@ nonisolated class BackendScoreService: Sendable {
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(BackendBoxscoreResponse.self, from: data) else {
             return (0, 0, 0)
         }
 
-        let decoded = try JSONDecoder().decode(BackendBoxscoreResponse.self, from: data)
         let teams = decoded.faceoffs.teams
         guard teams.count >= 2 else { return (0, 0, 0) }
 
         let awayFO = teams[0].faceoffsWon
         let homeFO = teams[1].faceoffsWon
         return (homeFO, awayFO, homeFO + awayFO)
+    }
+
+    func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {
+        guard isAvailable, !contestId.isEmpty else { return [] }
+
+        let urlString = "\(baseURL)/boxscore/\(contestId)"
+        guard let url = URL(string: urlString) else { return [] }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(BackendBoxscoreResponse.self, from: data) else {
+            return []
+        }
+
+        return decoded.faceoffs.players.enumerated().map { index, p in
+            FaceoffPlayer(
+                id: "backend-\(contestId)-\(index)",
+                name: p.name,
+                number: 0,
+                teamName: p.team,
+                teamColor: .gray,
+                groundBalls: p.groundBalls,
+                faceoffsWon: p.faceoffsWon,
+                faceoffsLost: p.faceoffsLost,
+                position: "FO"
+            )
+        }.sorted { ($0.faceoffsWon + $0.faceoffsLost) > ($1.faceoffsWon + $1.faceoffsLost) }
     }
 }
