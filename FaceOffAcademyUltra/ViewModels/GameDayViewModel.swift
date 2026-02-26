@@ -375,9 +375,6 @@ class GameDayViewModel {
                     let fKey = teamPairKey(ncaaGame.homeTeam, ncaaGame.awayTeam)
                     matchedNCAAKeys.insert(fKey)
                     merged.append(mergeGames(ncaa: ncaaGame, espn: espnGame))
-                } else if !ncaaGames.isEmpty {
-                    // Only include unmatched ESPN games if they match an NCAA game for this division
-                    // Skip unmatched ESPN games - they're likely from a different division
                 } else {
                     merged.append(espnGame)
                 }
@@ -438,18 +435,25 @@ class GameDayViewModel {
             state = "pre"
         }
 
-        let useESPNScore = (espnIsLive || espnIsFinal) && !espn.homeScore.isEmpty
-        let useNCAAScore = (ncaaIsLive || ncaaIsFinal) && !ncaaHomeScore.isEmpty
+        let espnHasScore = !espn.homeScore.isEmpty && (espnIsLive || espnIsFinal)
+        let ncaaHasScore = !ncaaHomeScore.isEmpty && (ncaaIsLive || ncaaIsFinal)
 
         let homeScore: String
         let awayScore: String
-        if useESPNScore && espnIsLive {
+        if espnHasScore && ncaaHasScore {
+            let espnTotal = (Int(espn.homeScore) ?? 0) + (Int(espn.awayScore) ?? 0)
+            let ncaaTotal = (Int(ncaaHomeScore) ?? 0) + (Int(ncaaAwayScore) ?? 0)
+            if espnIsLive || espnTotal >= ncaaTotal {
+                homeScore = espn.homeScore
+                awayScore = espn.awayScore
+            } else {
+                homeScore = ncaaHomeScore
+                awayScore = ncaaAwayScore
+            }
+        } else if espnHasScore {
             homeScore = espn.homeScore
             awayScore = espn.awayScore
-        } else if useESPNScore {
-            homeScore = espn.homeScore
-            awayScore = espn.awayScore
-        } else if useNCAAScore {
+        } else if ncaaHasScore {
             homeScore = ncaaHomeScore
             awayScore = ncaaAwayScore
         } else {

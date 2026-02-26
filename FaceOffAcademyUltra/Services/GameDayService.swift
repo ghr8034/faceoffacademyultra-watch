@@ -61,13 +61,20 @@ nonisolated class GameDayService: Sendable {
     func fetchScoreboard(for date: Date? = nil, division: NCAADivision = .d1) async throws -> [ScoreboardGame] {
         let datePath: String
         if let date {
-            let calendar = Calendar.current
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
             let year = calendar.component(.year, from: date)
             let month = calendar.component(.month, from: date)
             let day = calendar.component(.day, from: date)
             datePath = "/\(year)/\(String(format: "%02d", month))/\(String(format: "%02d", day))"
         } else {
-            datePath = ""
+            let now = Date()
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+            let year = calendar.component(.year, from: now)
+            let month = calendar.component(.month, from: now)
+            let day = calendar.component(.day, from: now)
+            datePath = "/\(year)/\(String(format: "%02d", month))/\(String(format: "%02d", day))"
         }
         let url = URL(string: "\(baseURL)/scoreboard/lacrosse-men/\(division.rawValue)\(datePath)")!
         let data = try await fetchWithRetry(from: url)
