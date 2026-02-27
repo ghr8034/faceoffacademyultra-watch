@@ -387,6 +387,7 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
 nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
     let id: String
     let name: String
+    let email: String?
     let state: String?
     let phone: String?
     let position: String?
@@ -396,6 +397,7 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
     nonisolated enum CodingKeys: String, CodingKey {
         case id
         case name
+        case email
         case state
         case phone
         case position
