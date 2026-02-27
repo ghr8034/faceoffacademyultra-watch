@@ -16,7 +16,7 @@ struct RootView: View {
                 MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService, inAppMessageService: inAppMessageService)
                     .transition(.opacity)
             } else if authService.isAuthenticated && authService.isEmailVerified && !hasSeenPushOptIn {
-                PushNotificationOptInView(pushService: pushService) {
+                PushNotificationOptInView(pushService: pushService, userEmail: authService.currentUserEmail, userState: storageService.profile.state) {
                     withAnimation(.easeInOut(duration: 0.4)) {
                         hasSeenPushOptIn = true
                     }

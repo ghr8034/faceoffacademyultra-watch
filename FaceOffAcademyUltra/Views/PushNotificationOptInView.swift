@@ -2,6 +2,8 @@ import SwiftUI
 
 struct PushNotificationOptInView: View {
     let pushService: PushNotificationService
+    let userEmail: String
+    let userState: String
     var onComplete: () -> Void
 
     @State private var isAnimating: Bool = false
@@ -120,7 +122,14 @@ struct PushNotificationOptInView: View {
                     await pushService.requestPermission()
                     UserDefaults.standard.set(true, forKey: "hasSeenPushOptIn")
                     showCheckmark = true
-                    try? await Task.sleep(for: .seconds(0.6))
+                    for _ in 0..<10 {
+                        if !pushService.deviceToken.isEmpty { break }
+                        try? await Task.sleep(for: .seconds(0.3))
+                    }
+                    if !pushService.deviceToken.isEmpty {
+                        await pushService.saveTokenToSupabase(email: userEmail, state: userState)
+                    }
+                    try? await Task.sleep(for: .seconds(0.4))
                     onComplete()
                 }
             } label: {

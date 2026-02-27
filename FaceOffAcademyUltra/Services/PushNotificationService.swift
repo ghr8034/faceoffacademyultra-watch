@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import Supabase
 
 @Observable
 class PushNotificationService: NSObject {
@@ -50,6 +51,26 @@ class PushNotificationService: NSObject {
     func handleRegistrationError(_ error: Error) {
         errorMessage = "Push registration failed: \(error.localizedDescription)"
         isRegistered = false
+    }
+
+    func saveTokenToSupabase(email: String, state: String) async {
+        guard !deviceToken.isEmpty, !email.isEmpty else { return }
+
+        let payload = PushDevicePayload(
+            device_token: deviceToken,
+            user_email: email,
+            state: state.uppercased(),
+            registered_at: ISO8601DateFormatter().string(from: Date())
+        )
+
+        do {
+            try await supabase
+                .from("push_devices")
+                .upsert(payload, onConflict: "device_token")
+                .execute()
+        } catch {
+            errorMessage = "Failed to save push token: \(error.localizedDescription)"
+        }
     }
 
     func registerDeviceWithBackend(email: String, state: String, city: String = "", latitude: Double = 0, longitude: Double = 0) async {
@@ -221,6 +242,13 @@ class PushNotificationService: NSObject {
 
         return [:]
     }
+}
+
+nonisolated struct PushDevicePayload: Codable, Sendable {
+    let device_token: String
+    let user_email: String
+    let state: String
+    let registered_at: String
 }
 
 nonisolated struct NotificationSendResult: Sendable {
