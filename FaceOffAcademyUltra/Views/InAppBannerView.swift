@@ -41,8 +41,8 @@ struct InAppBannerView: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
 
-                    if !message.targetStates.isEmpty {
-                        Text(message.targetStates.prefix(5).joined(separator: ", ") + (message.targetStates.count > 5 ? " +\(message.targetStates.count - 5)" : ""))
+                    if let states = message.targetStates, !states.isEmpty {
+                        Text(states.prefix(5).joined(separator: ", ") + (states.count > 5 ? " +\(states.count - 5)" : ""))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

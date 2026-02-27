@@ -344,7 +344,7 @@ struct InAppMessageAdminView: View {
                     id: "preview",
                     title: title,
                     body: messageBody,
-                    targetStates: Array(selectedStates),
+                    targetStates: selectedStates.isEmpty ? nil : Array(selectedStates),
                     messageType: messageType,
                     actionUrl: actionUrl.isEmpty ? nil : actionUrl,
                     isActive: true,
@@ -430,8 +430,8 @@ struct InAppMessageAdminView: View {
                 .lineLimit(2)
 
             HStack(spacing: 12) {
-                if !msg.targetStates.isEmpty {
-                    Label("\(msg.targetStates.count) states", systemImage: "mappin")
+                if let states = msg.targetStates, !states.isEmpty {
+                    Label("\(states.count) states", systemImage: "mappin")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else {

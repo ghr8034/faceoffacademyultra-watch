@@ -21,7 +21,7 @@ class InAppMessageService {
             let allMessages: [InAppMessage] = try await supabase
                 .from("in_app_messages")
                 .select()
-                .eq("is_active", value: true)
+                .eq("active", value: true)
                 .order("created_at", ascending: false)
                 .execute()
                 .value
@@ -42,10 +42,10 @@ class InAppMessageService {
                     }
                 }
 
-                if msg.targetStates.isEmpty { return true }
+                guard let states = msg.targetStates, !states.isEmpty else { return true }
 
                 let upperState = state.uppercased().trimmingCharacters(in: .whitespaces)
-                return msg.targetStates.contains(where: { $0.uppercased() == upperState })
+                return states.contains(where: { $0.uppercased() == upperState })
             }
         } catch {
             errorMessage = "Failed to load messages: \(error.localizedDescription)"
@@ -79,7 +79,7 @@ class InAppMessageService {
             let payload = InAppMessageInsert(
                 title: title,
                 body: body,
-                targetStates: targetStates,
+                targetStates: targetStates.isEmpty ? nil : targetStates,
                 messageType: messageType,
                 actionUrl: actionUrl?.isEmpty == true ? nil : actionUrl,
                 isActive: true,
@@ -101,7 +101,7 @@ class InAppMessageService {
         do {
             try await supabase
                 .from("in_app_messages")
-                .update(["is_active": isActive])
+                .update(["active": isActive])
                 .eq("id", value: id)
                 .execute()
             await fetchAllMessages()

@@ -4,7 +4,7 @@ nonisolated struct InAppMessage: Codable, Identifiable, Sendable {
     let id: String
     let title: String
     let body: String
-    let targetStates: [String]
+    let targetStates: [String]?
     let messageType: String
     let actionUrl: String?
     let isActive: Bool
@@ -16,9 +16,9 @@ nonisolated struct InAppMessage: Codable, Identifiable, Sendable {
         case title
         case body
         case targetStates = "target_states"
-        case messageType = "message_type"
+        case messageType = "type"
         case actionUrl = "action_url"
-        case isActive = "is_active"
+        case isActive = "active"
         case expiresAt = "expires_at"
         case createdAt = "created_at"
     }
@@ -27,7 +27,7 @@ nonisolated struct InAppMessage: Codable, Identifiable, Sendable {
 nonisolated struct InAppMessageInsert: Encodable, Sendable {
     let title: String
     let body: String
-    let targetStates: [String]
+    let targetStates: [String]?
     let messageType: String
     let actionUrl: String?
     let isActive: Bool
@@ -37,9 +37,9 @@ nonisolated struct InAppMessageInsert: Encodable, Sendable {
         case title
         case body
         case targetStates = "target_states"
-        case messageType = "message_type"
+        case messageType = "type"
         case actionUrl = "action_url"
-        case isActive = "is_active"
+        case isActive = "active"
         case expiresAt = "expires_at"
     }
 }
