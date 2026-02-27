@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import CryptoKit
 
 @Observable
 @MainActor
@@ -239,9 +240,11 @@ class SupabaseService {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+        let profileId = deterministicUUID(from: email)
         let payload = ProfileUpsertPayload(
-            id: email,
+            id: profileId.uuidString,
             name: name,
+            email: email,
             state: profile.state,
             phone: profile.cellPhone,
             position: profile.position,
@@ -257,6 +260,24 @@ class SupabaseService {
             errorMessage = "Profile sync failed: \(error.localizedDescription)"
             return false
         }
+    }
+
+    private func deterministicUUID(from email: String) -> UUID {
+        let namespace = UUID(uuidString: "6ba7b810-9dad-11d1-80b4-00c04fd430c8")!
+        var namespaceBytes = withUnsafeBytes(of: namespace.uuid) { Array($0) }
+        let emailBytes = Array(email.lowercased().utf8)
+        namespaceBytes.append(contentsOf: emailBytes)
+        let hash = Array(SHA256.hash(data: namespaceBytes))
+        var uuidBytes = Array(hash.prefix(16))
+        uuidBytes[6] = (uuidBytes[6] & 0x0F) | 0x50
+        uuidBytes[8] = (uuidBytes[8] & 0x3F) | 0x80
+        let uuid = UUID(uuid: (
+            uuidBytes[0], uuidBytes[1], uuidBytes[2], uuidBytes[3],
+            uuidBytes[4], uuidBytes[5], uuidBytes[6], uuidBytes[7],
+            uuidBytes[8], uuidBytes[9], uuidBytes[10], uuidBytes[11],
+            uuidBytes[12], uuidBytes[13], uuidBytes[14], uuidBytes[15]
+        ))
+        return uuid
     }
 
     func fetchPlayerProfiles() async {
@@ -386,6 +407,7 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
 nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
     let id: String
     let name: String
+    let email: String
     let state: String
     let phone: String
     let position: String
@@ -394,6 +416,7 @@ nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
     nonisolated enum CodingKeys: String, CodingKey {
         case id
         case name
+        case email
         case state
         case phone
         case position
