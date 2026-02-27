@@ -3,6 +3,7 @@ import SwiftUI
 struct AdminDashboardView: View {
     let supabaseService: SupabaseService
     let pushService: PushNotificationService
+    let inAppMessageService: InAppMessageService
     @State private var selectedTab: AdminTab = .leaderboard
     @Environment(\.dismiss) private var dismiss
 
@@ -21,6 +22,8 @@ struct AdminDashboardView: View {
                         bonusCodesSection
                     case .notifications:
                         NotificationAdminView(pushService: pushService)
+                    case .inAppMessages:
+                        InAppMessageAdminView(messageService: inAppMessageService)
                     case .recruiting:
                         RecruitingAdminView(supabaseService: supabaseService)
                     case .webPortal:
@@ -177,13 +180,14 @@ struct AdminDashboardView: View {
 }
 
 nonisolated enum AdminTab: CaseIterable, Sendable {
-    case leaderboard, bonusCodes, notifications, recruiting, webPortal
+    case leaderboard, bonusCodes, notifications, inAppMessages, recruiting, webPortal
 
     var title: String {
         switch self {
         case .leaderboard: return "Players"
         case .bonusCodes: return "Codes"
-        case .notifications: return "Notify"
+        case .notifications: return "Push"
+        case .inAppMessages: return "In-App"
         case .recruiting: return "Recruit"
         case .webPortal: return "Portal"
         }
@@ -194,6 +198,7 @@ nonisolated enum AdminTab: CaseIterable, Sendable {
         case .leaderboard: return "trophy.fill"
         case .bonusCodes: return "gift.fill"
         case .notifications: return "megaphone.fill"
+        case .inAppMessages: return "bubble.left.and.text.bubble.right.fill"
         case .recruiting: return "graduationcap.fill"
         case .webPortal: return "globe"
         }

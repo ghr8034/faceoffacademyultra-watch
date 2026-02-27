@@ -6,6 +6,7 @@ struct HomeView: View {
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
     let audioService: AudioService
+    let inAppMessageService: InAppMessageService
     @State private var showSettings: Bool = false
     @State private var showDrill: Bool = false
     @State private var showHistory: Bool = false
@@ -39,6 +40,10 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     headerBar
 
+                    if !inAppMessageService.activeMessagesForUser.isEmpty {
+                        messageBanners
+                    }
+
                     Spacer()
 
                     logoSection
@@ -66,7 +71,7 @@ struct HomeView: View {
                 NotificationAdminView(pushService: pushService)
             }
             .sheet(isPresented: $showAdminDashboard) {
-                AdminDashboardView(supabaseService: supabaseService, pushService: pushService)
+                AdminDashboardView(supabaseService: supabaseService, pushService: pushService, inAppMessageService: inAppMessageService)
             }
             .sheet(isPresented: $showStore) {
                 StoreWebView()
@@ -88,6 +93,10 @@ struct HomeView: View {
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
             }
+            .task {
+                let userState = storageService.profile.state
+                await inAppMessageService.fetchMessagesForUser(state: userState)
+            }
             .onChange(of: showMenu) { _, isShowing in
                 if !isShowing, let dest = pendingDestination {
                     pendingDestination = nil
@@ -103,6 +112,30 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    private var messageBanners: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(inAppMessageService.activeMessagesForUser) { msg in
+                    InAppBannerView(
+                        message: msg,
+                        onDismiss: {
+                            inAppMessageService.dismissMessage(msg.id)
+                        },
+                        onAction: {
+                            if let urlStr = msg.actionUrl, let url = URL(string: urlStr) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                    )
+                    .frame(width: UIScreen.main.bounds.width - 32)
+                }
+            }
+        }
+        .contentMargins(.horizontal, 16)
+        .padding(.top, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     private var headerBar: some View {

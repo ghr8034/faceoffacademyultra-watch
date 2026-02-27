@@ -5,6 +5,7 @@ struct MainTabView: View {
     let storageService: StorageService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
+    let inAppMessageService: InAppMessageService
     @State private var selectedTab: Tab = .home
     @State private var audioService = AudioService()
 
@@ -20,7 +21,8 @@ struct MainTabView: View {
                     storageService: storageService,
                     pushService: pushService,
                     supabaseService: supabaseService,
-                    audioService: audioService
+                    audioService: audioService,
+                    inAppMessageService: inAppMessageService
                 )
             }
 
