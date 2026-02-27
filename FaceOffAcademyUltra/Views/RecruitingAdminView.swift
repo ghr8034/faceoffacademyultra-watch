@@ -5,33 +5,23 @@ struct RecruitingAdminView: View {
     @State private var searchText: String = ""
     @State private var filterPosition: String = "All"
     @State private var filterState: String = "All"
-    @State private var filterCoach: String = "All"
-    @State private var selectedPlayer: PlayerProfilePayload? = nil
+    @State private var selectedPlayer: ProfilePayload? = nil
 
     private let positions = ["All", "FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
-    private var filteredProfiles: [PlayerProfilePayload] {
+    private var filteredProfiles: [ProfilePayload] {
         supabaseService.playerProfiles.filter { profile in
             let matchesSearch = searchText.isEmpty ||
-                profile.fullName.localizedStandardContains(searchText) ||
-                profile.userEmail.localizedStandardContains(searchText) ||
-                profile.highSchool.localizedStandardContains(searchText) ||
-                profile.clubTeam.localizedStandardContains(searchText)
-            let matchesPosition = filterPosition == "All" || profile.position == filterPosition
-            let matchesState = filterState == "All" || profile.state == filterState
-            let matchesCoach = filterCoach == "All" || profile.foaCoach == filterCoach
-            return matchesSearch && matchesPosition && matchesState && matchesCoach
+                profile.name.localizedStandardContains(searchText)
+            let matchesPosition = filterPosition == "All" || (profile.position ?? "") == filterPosition
+            let matchesState = filterState == "All" || (profile.state ?? "") == filterState
+            return matchesSearch && matchesPosition && matchesState
         }
     }
 
     private var availableStates: [String] {
-        let states = Set(supabaseService.playerProfiles.compactMap { $0.state.isEmpty ? nil : $0.state })
+        let states = Set(supabaseService.playerProfiles.compactMap { ($0.state?.isEmpty ?? true) ? nil : $0.state })
         return ["All"] + states.sorted()
-    }
-
-    private var availableCoaches: [String] {
-        let coaches = Set(supabaseService.playerProfiles.compactMap { $0.foaCoach.isEmpty ? nil : $0.foaCoach })
-        return ["All"] + coaches.sorted()
     }
 
     var body: some View {
@@ -70,7 +60,6 @@ struct RecruitingAdminView: View {
                 HStack(spacing: 8) {
                     filterChip(title: "Position", selection: $filterPosition, options: positions)
                     filterChip(title: "State", selection: $filterState, options: availableStates)
-                    filterChip(title: "Coach", selection: $filterCoach, options: availableCoaches)
                 }
             }
             .contentMargins(.horizontal, 0)
@@ -157,7 +146,7 @@ struct RecruitingAdminView: View {
         }
     }
 
-    private func playerRow(_ player: PlayerProfilePayload) -> some View {
+    private func playerRow(_ player: ProfilePayload) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Circle()
@@ -170,28 +159,19 @@ struct RecruitingAdminView: View {
                     }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(player.fullName.isEmpty ? player.userEmail : player.fullName)
+                    Text(player.name.isEmpty ? player.id : player.name)
                         .font(.subheadline.bold())
                         .foregroundStyle(.white)
                         .lineLimit(1)
 
                     HStack(spacing: 6) {
-                        if !player.graduationYear.isEmpty {
-                            Text("'\(String(player.graduationYear.suffix(2)))")
-                                .font(.caption2.bold())
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(FOATheme.gold.opacity(0.3))
-                                .clipShape(.rect(cornerRadius: 4))
-                        }
-                        if !player.position.isEmpty {
-                            Text(player.position)
+                        if let position = player.position, !position.isEmpty {
+                            Text(position)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        if !player.state.isEmpty {
-                            Text("• \(player.state)")
+                        if let state = player.state, !state.isEmpty {
+                            Text("• \(state)")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -200,30 +180,10 @@ struct RecruitingAdminView: View {
 
                 Spacer()
 
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(player.totalReps)")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(FOATheme.gold)
-                    Text("reps")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if !player.highSchool.isEmpty || !player.clubTeam.isEmpty {
-                HStack(spacing: 12) {
-                    if !player.highSchool.isEmpty {
-                        Label(player.highSchool, systemImage: "building.columns.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    if !player.clubTeam.isEmpty {
-                        Label(player.clubTeam, systemImage: "shield.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                if let phone = player.phone, !phone.isEmpty {
+                    Image(systemName: "phone.fill")
+                        .font(.caption)
+                        .foregroundStyle(FOATheme.gold.opacity(0.6))
                 }
             }
         }
@@ -232,16 +192,15 @@ struct RecruitingAdminView: View {
         .clipShape(.rect(cornerRadius: 10))
     }
 
-    private func playerInitials(_ player: PlayerProfilePayload) -> String {
-        let f = player.firstName.prefix(1)
-        let l = player.lastName.prefix(1)
-        let result = "\(f)\(l)".uppercased()
-        return result.isEmpty ? "?" : result
+    private func playerInitials(_ player: ProfilePayload) -> String {
+        let parts = player.name.split(separator: " ")
+        let initials = parts.prefix(2).map { String($0.prefix(1)) }.joined().uppercased()
+        return initials.isEmpty ? "?" : initials
     }
 }
 
 struct PlayerDetailSheet: View {
-    let player: PlayerProfilePayload
+    let player: ProfilePayload
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -253,9 +212,6 @@ struct PlayerDetailSheet: View {
                     VStack(spacing: 20) {
                         headerSection
                         contactSection
-                        lacrosseSection
-                        statsSection
-                        highlightsSection
                     }
                     .padding()
                 }
@@ -283,121 +239,44 @@ struct PlayerDetailSheet: View {
                         .foregroundStyle(FOATheme.gold)
                 }
 
-            Text(player.fullName.isEmpty ? "No Name" : player.fullName)
+            Text(player.name.isEmpty ? "No Name" : player.name)
                 .font(.title2.bold())
                 .foregroundStyle(.white)
 
-            if !player.position.isEmpty || !player.graduationYear.isEmpty {
-                HStack(spacing: 8) {
-                    if !player.position.isEmpty {
-                        Text(player.position)
-                            .font(.caption.bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(FOATheme.gold.opacity(0.3))
-                            .clipShape(.rect(cornerRadius: 6))
-                    }
-                    if !player.graduationYear.isEmpty {
-                        Text("Class of \(player.graduationYear)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            if let position = player.position, !position.isEmpty {
+                Text(position)
+                    .font(.caption.bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(FOATheme.gold.opacity(0.3))
+                    .clipShape(.rect(cornerRadius: 6))
             }
         }
     }
 
     private var contactSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            sectionHeader("Contact Info")
+            Text("Info")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .padding(.bottom, 4)
             VStack(spacing: 10) {
-                infoRow(icon: "envelope.fill", label: "Account Email", value: player.userEmail)
-                if !player.contactEmail.isEmpty {
-                    infoRow(icon: "envelope.badge.fill", label: "Recruiting Email", value: player.contactEmail)
+                infoRow(icon: "person.fill", label: "ID", value: player.id)
+                if let state = player.state, !state.isEmpty {
+                    infoRow(icon: "mappin.circle.fill", label: "State", value: state)
                 }
-                if !player.cellPhone.isEmpty {
-                    infoRow(icon: "phone.fill", label: "Cell Phone", value: player.cellPhone)
+                if let phone = player.phone, !phone.isEmpty {
+                    infoRow(icon: "phone.fill", label: "Phone", value: phone)
+                }
+                if let position = player.position, !position.isEmpty {
+                    infoRow(icon: "figure.lacrosse", label: "Position", value: position)
                 }
             }
             .padding(14)
             .background(FOATheme.cardBackground)
             .clipShape(.rect(cornerRadius: 12))
         }
-    }
-
-    private var lacrosseSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            sectionHeader("Lacrosse Info")
-            VStack(spacing: 10) {
-                if !player.state.isEmpty {
-                    infoRow(icon: "mappin.circle.fill", label: "State", value: player.state)
-                }
-                if !player.highSchool.isEmpty {
-                    infoRow(icon: "building.columns.fill", label: "High School", value: player.highSchool)
-                }
-                if !player.clubTeam.isEmpty {
-                    infoRow(icon: "shield.fill", label: "Club Team", value: player.clubTeam)
-                }
-                if !player.foaCoach.isEmpty {
-                    infoRow(icon: "person.2.fill", label: "FOA Coach", value: player.foaCoach)
-                }
-            }
-            .padding(14)
-            .background(FOATheme.cardBackground)
-            .clipShape(.rect(cornerRadius: 12))
-        }
-    }
-
-    private var statsSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            sectionHeader("Training Stats")
-            HStack(spacing: 12) {
-                statBlock(value: "\(player.totalReps)", label: "Reps", icon: "repeat")
-                statBlock(value: String(format: "%.0f", player.totalPracticeMinutes), label: "Minutes", icon: "clock.fill")
-            }
-        }
-    }
-
-    private var highlightsSection: some View {
-        let links = [player.highlightLink1, player.highlightLink2, player.highlightLink3].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-
-        return Group {
-            if !links.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    sectionHeader("Highlight Tapes")
-                    VStack(spacing: 8) {
-                        ForEach(Array(links.enumerated()), id: \.offset) { index, link in
-                            if let url = URL(string: link.trimmingCharacters(in: .whitespaces)) {
-                                Link(destination: url) {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "play.rectangle.fill")
-                                            .foregroundStyle(.red)
-                                        Text("Highlight #\(index + 1)")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.white)
-                                        Spacer()
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.caption)
-                                            .foregroundStyle(FOATheme.gold)
-                                    }
-                                    .padding(14)
-                                    .background(FOATheme.cardBackground)
-                                    .clipShape(.rect(cornerRadius: 12))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.white)
-            .padding(.bottom, 4)
     }
 
     private func infoRow(icon: String, label: String, value: String) -> some View {
@@ -417,28 +296,9 @@ struct PlayerDetailSheet: View {
         }
     }
 
-    private func statBlock(value: String, label: String, icon: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(FOATheme.gold)
-            Text(value)
-                .font(.title2.bold())
-                .foregroundStyle(.white)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(FOATheme.cardBackground)
-        .clipShape(.rect(cornerRadius: 12))
-    }
-
     private var initials: String {
-        let f = player.firstName.prefix(1)
-        let l = player.lastName.prefix(1)
-        let result = "\(f)\(l)".uppercased()
+        let parts = player.name.split(separator: " ")
+        let result = parts.prefix(2).map { String($0.prefix(1)) }.joined().uppercased()
         return result.isEmpty ? "?" : result
     }
 }

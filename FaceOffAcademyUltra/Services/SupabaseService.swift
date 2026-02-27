@@ -231,35 +231,26 @@ class SupabaseService {
         }
     }
 
-    var playerProfiles: [PlayerProfilePayload] = []
+    var playerProfiles: [ProfilePayload] = []
 
     @discardableResult
     func syncPlayerProfile(email: String, profile: UserProfile) async -> Bool {
-        let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
-        let payload = PlayerProfilePayload(
-            id: nil,
-            userEmail: email,
-            firstName: profile.firstName,
-            lastName: profile.lastName,
-            cellPhone: profile.cellPhone,
-            contactEmail: profile.contactEmail,
+        let name = [profile.firstName, profile.lastName]
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        let payload = ProfileUpsertPayload(
+            id: email,
+            name: name,
             state: profile.state,
-            highSchool: profile.highSchool,
-            clubTeam: profile.clubTeam,
-            graduationYear: profile.graduationYear,
+            phone: profile.cellPhone,
             position: profile.position,
-            foaCoach: profile.foaCoach,
-            highlightLink1: links[0],
-            highlightLink2: links[1],
-            highlightLink3: links[2],
-            totalReps: profile.totalReps,
-            totalPracticeMinutes: profile.totalPracticeMinutes,
-            updatedAt: ISO8601DateFormatter().string(from: Date())
+            pushConsent: false
         )
         do {
             try await supabase
-                .from("player_profiles")
-                .upsert(payload, onConflict: "user_email")
+                .from("profiles")
+                .upsert(payload, onConflict: "id")
                 .execute()
             return true
         } catch {
@@ -273,9 +264,9 @@ class SupabaseService {
         defer { isLoading = false }
         do {
             playerProfiles = try await supabase
-                .from("player_profiles")
+                .from("profiles")
                 .select()
-                .order("updated_at", ascending: false)
+                .order("created_at", ascending: false)
                 .execute()
                 .value
         } catch {
@@ -372,71 +363,41 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
     }
 }
 
-nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
-    var id: UUID?
-    let userEmail: String
-    let firstName: String
-    let lastName: String
-
-    var fullName: String {
-        [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")
-    }
-    let cellPhone: String
-    let contactEmail: String
-    let state: String
-    let highSchool: String
-    let clubTeam: String
-    let graduationYear: String
-    let position: String
-    let foaCoach: String
-    let highlightLink1: String
-    let highlightLink2: String
-    let highlightLink3: String
-    let totalReps: Int
-    let totalPracticeMinutes: Double
-    let updatedAt: String
+nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let state: String?
+    let phone: String?
+    let position: String?
+    let pushConsent: Bool?
+    let createdAt: String?
 
     nonisolated enum CodingKeys: String, CodingKey {
         case id
-        case userEmail = "user_email"
-        case firstName = "first_name"
-        case lastName = "last_name"
-        case cellPhone = "cell_phone"
-        case contactEmail = "contact_email"
+        case name
         case state
-        case highSchool = "high_school"
-        case clubTeam = "club_team"
-        case graduationYear = "graduation_year"
+        case phone
         case position
-        case foaCoach = "foa_coach"
-        case highlightLink1 = "highlight_link_1"
-        case highlightLink2 = "highlight_link_2"
-        case highlightLink3 = "highlight_link_3"
-        case totalReps = "total_reps"
-        case totalPracticeMinutes = "total_practice_minutes"
-        case updatedAt = "updated_at"
+        case pushConsent = "push_consent"
+        case createdAt = "created_at"
     }
+}
 
-    nonisolated func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        if let id { try container.encode(id, forKey: .id) }
-        try container.encode(userEmail, forKey: .userEmail)
-        try container.encode(firstName, forKey: .firstName)
-        try container.encode(lastName, forKey: .lastName)
-        try container.encode(cellPhone, forKey: .cellPhone)
-        try container.encode(contactEmail, forKey: .contactEmail)
-        try container.encode(state, forKey: .state)
-        try container.encode(highSchool, forKey: .highSchool)
-        try container.encode(clubTeam, forKey: .clubTeam)
-        try container.encode(graduationYear, forKey: .graduationYear)
-        try container.encode(position, forKey: .position)
-        try container.encode(foaCoach, forKey: .foaCoach)
-        try container.encode(highlightLink1, forKey: .highlightLink1)
-        try container.encode(highlightLink2, forKey: .highlightLink2)
-        try container.encode(highlightLink3, forKey: .highlightLink3)
-        try container.encode(totalReps, forKey: .totalReps)
-        try container.encode(totalPracticeMinutes, forKey: .totalPracticeMinutes)
-        try container.encode(updatedAt, forKey: .updatedAt)
+nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
+    let id: String
+    let name: String
+    let state: String
+    let phone: String
+    let position: String
+    let pushConsent: Bool
+
+    nonisolated enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case state
+        case phone
+        case position
+        case pushConsent = "push_consent"
     }
 }
 
