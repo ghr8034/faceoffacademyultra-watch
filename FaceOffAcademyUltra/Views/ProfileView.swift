@@ -25,6 +25,7 @@ struct ProfileView: View {
     @State private var showSaveSuccess: Bool = false
     @State private var showSaveError: Bool = false
     @State private var saveErrorMessage: String = ""
+    @State private var notificationsEnabled: Bool = false
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
@@ -63,6 +64,7 @@ struct ProfileView: View {
                         personalInfoSection
                         lacrosseInfoSection
                         highlightTapesSection
+                        notificationsSection
                         statsSection
                         signOutSection
                     }
@@ -304,6 +306,61 @@ struct ProfileView: View {
                     .clipShape(.rect(cornerRadius: 12))
                 }
             }
+        }
+    }
+
+    private var notificationsSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Notifications")
+
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    Image(systemName: "bell.badge.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(FOATheme.gold)
+                        .frame(width: 32, height: 32)
+                        .background(FOATheme.gold.opacity(0.12))
+                        .clipShape(Circle())
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Push Notifications")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Text("Product drops, discounts, training & more")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    if notificationsEnabled {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                            .font(.title3)
+                    } else {
+                        Button("Enable") {
+                            Task {
+                                await pushService.requestPermission()
+                                await pushService.refreshPermissionStatus()
+                                notificationsEnabled = pushService.permissionStatus == .authorized
+                            }
+                        }
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(FOATheme.gold)
+                        .clipShape(.capsule)
+                    }
+                }
+                .padding(16)
+            }
+            .background(FOATheme.cardBackground)
+            .clipShape(.rect(cornerRadius: 12))
+        }
+        .task {
+            await pushService.refreshPermissionStatus()
+            notificationsEnabled = pushService.permissionStatus == .authorized
         }
     }
 

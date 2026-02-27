@@ -7,12 +7,20 @@ struct RootView: View {
     let supabaseService: SupabaseService
     @State private var showSignUp: Bool = true
     @State private var wasAuthenticated: Bool = false
+    @State private var hasSeenPushOptIn: Bool = UserDefaults.standard.bool(forKey: "hasSeenPushOptIn")
 
     var body: some View {
         Group {
-            if authService.isAuthenticated && authService.isEmailVerified {
+            if authService.isAuthenticated && authService.isEmailVerified && hasSeenPushOptIn {
                 MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
                     .transition(.opacity)
+            } else if authService.isAuthenticated && authService.isEmailVerified && !hasSeenPushOptIn {
+                PushNotificationOptInView(pushService: pushService) {
+                    withAnimation(.easeInOut(duration: 0.4)) {
+                        hasSeenPushOptIn = true
+                    }
+                }
+                .transition(.opacity)
             } else if authService.isAuthenticated && !authService.isEmailVerified {
                 EmailVerificationView(authService: authService) {
                     withAnimation(.easeInOut(duration: 0.4)) {}
