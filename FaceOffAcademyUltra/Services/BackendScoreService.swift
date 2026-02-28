@@ -113,7 +113,7 @@ nonisolated class BackendScoreService: Sendable {
         }
     }
 
-    func fetchFaceoffStats(contestId: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    func fetchFaceoffStats(contestId: String, homeTeam: String = "", awayTeam: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard isAvailable, !contestId.isEmpty else { return (0, 0, 0) }
 
         let urlString = "\(baseURL)/boxscore/\(contestId)"
@@ -131,9 +131,28 @@ nonisolated class BackendScoreService: Sendable {
         let teams = decoded.faceoffs.teams
         guard teams.count >= 2 else { return (0, 0, 0) }
 
-        let awayFO = teams[0].faceoffsWon
-        let homeFO = teams[1].faceoffsWon
-        return (homeFO, awayFO, homeFO + awayFO)
+        if !homeTeam.isEmpty {
+            let homeNorm = homeTeam.lowercased()
+            let awayNorm = awayTeam.lowercased()
+            var homeFO = 0
+            var awayFO = 0
+            for team in teams {
+                let tn = team.teamName.lowercased()
+                if tn == homeNorm || tn.contains(homeNorm) || homeNorm.contains(tn) {
+                    homeFO = team.faceoffsWon
+                } else if tn == awayNorm || tn.contains(awayNorm) || awayNorm.contains(tn) {
+                    awayFO = team.faceoffsWon
+                }
+            }
+            if homeFO + awayFO > 0 {
+                return (homeFO, awayFO, homeFO + awayFO)
+            }
+        }
+
+        let total = teams.reduce(0) { $0 + $1.faceoffsWon }
+        let team0 = teams[0]
+        let team1 = teams[1]
+        return (team1.faceoffsWon, team0.faceoffsWon, total)
     }
 
     func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {
