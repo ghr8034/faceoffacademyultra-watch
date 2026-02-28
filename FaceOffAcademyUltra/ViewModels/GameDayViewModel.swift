@@ -191,7 +191,7 @@ class GameDayViewModel {
         }
 
         if let ncaaId, !ncaaId.isEmpty, ncaaHasStats {
-            faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil)
+            faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
         }
 
         if faceoffPlayers.isEmpty, let contestId = game.backendContestId, !contestId.isEmpty {
@@ -223,7 +223,7 @@ class GameDayViewModel {
             if totalFO == 0 {
                 var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
                 if let ncaaId, !ncaaId.isEmpty {
-                    foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+                    foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
                 }
                 if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
                     foStats = await backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
@@ -535,7 +535,7 @@ class GameDayViewModel {
                     var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
                     if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty {
-                        foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+                        foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
                     }
 
                     if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {

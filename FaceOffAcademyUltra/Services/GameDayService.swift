@@ -25,6 +25,46 @@ nonisolated enum NCAADivision: String, CaseIterable, Sendable {
 nonisolated class GameDayService: Sendable {
     private let baseURL = "https://ncaa-api.henrygd.me"
 
+    private func detailTeamsMatch(detailTeams: [ContestTeam], expectedHome: String, expectedAway: String) -> Bool {
+        guard detailTeams.count >= 2 else { return false }
+        let detailNames = detailTeams.compactMap { $0.nameShort?.lowercased() ?? $0.name6Char?.lowercased() }
+        let homeNorm = expectedHome.lowercased()
+        let awayNorm = expectedAway.lowercased()
+        let homeMatch = detailNames.contains { fuzzyNameMatch($0, homeNorm) }
+        let awayMatch = detailNames.contains { fuzzyNameMatch($0, awayNorm) }
+        return homeMatch && awayMatch
+    }
+
+    private func boxscoreTeamsMatch(teams: [BoxscoreTeamInfo], expectedHome: String, expectedAway: String) -> Bool {
+        guard teams.count >= 2 else { return false }
+        let detailNames = teams.map { $0.nameShort.lowercased() }
+        let homeNorm = expectedHome.lowercased()
+        let awayNorm = expectedAway.lowercased()
+        let homeMatch = detailNames.contains { fuzzyNameMatch($0, homeNorm) }
+        let awayMatch = detailNames.contains { fuzzyNameMatch($0, awayNorm) }
+        return homeMatch && awayMatch
+    }
+
+    private func teamStatsTeamsMatch(teams: [TeamStatsTeamInfo], expectedHome: String, expectedAway: String) -> Bool {
+        guard teams.count >= 2 else { return false }
+        let detailNames = teams.map { $0.nameShort.lowercased() }
+        let homeNorm = expectedHome.lowercased()
+        let awayNorm = expectedAway.lowercased()
+        let homeMatch = detailNames.contains { fuzzyNameMatch($0, homeNorm) }
+        let awayMatch = detailNames.contains { fuzzyNameMatch($0, awayNorm) }
+        return homeMatch && awayMatch
+    }
+
+    private func fuzzyNameMatch(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        if a.contains(b) || b.contains(a) { return true }
+        let aTokens = Set(a.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let shared = aTokens.intersection(bTokens)
+        if shared.isEmpty { return false }
+        return shared.contains { $0.count >= 4 }
+    }
+
     private func fetchWithRetry(from url: URL, retries: Int = 2) async throws -> Data {
         var lastError: Error?
         for attempt in 0...retries {
@@ -310,10 +350,16 @@ nonisolated class GameDayService: Sendable {
         )
     }
 
-    func fetchTeamFaceoffStatsFromAPI(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    func fetchTeamFaceoffStatsFromAPI(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         if let teamStats = try? await fetchTeamStats(gameID: gameID) {
             let teams = teamStats.teams ?? []
             let boxscores = teamStats.teamBoxscore ?? []
+
+            if !expectedHome.isEmpty && !expectedAway.isEmpty && !teams.isEmpty {
+                if !teamStatsTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway) {
+                    return (0, 0, 0)
+                }
+            }
 
             var homeTeamId: Int?
             var awayTeamId: Int?
@@ -341,19 +387,25 @@ nonisolated class GameDayService: Sendable {
             }
         }
 
-        let boxscoreResult = await fetchFaceoffStatsFromBoxscore(gameID: gameID)
+        let boxscoreResult = await fetchFaceoffStatsFromBoxscore(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
         if boxscoreResult.total > 0 {
             return boxscoreResult
         }
 
-        return await fetchFaceoffCountsFromPBP(gameID: gameID)
+        return await fetchFaceoffCountsFromPBP(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
     }
 
-    private func fetchFaceoffStatsFromBoxscore(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    private func fetchFaceoffStatsFromBoxscore(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard let boxscore = try? await fetchBoxscore(gameID: gameID) else { return (0, 0, 0) }
 
         let teams = boxscore.teams ?? []
         let teamBoxscores = boxscore.teamBoxscore ?? []
+
+        if !expectedHome.isEmpty && !expectedAway.isEmpty && !teams.isEmpty {
+            if !boxscoreTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway) {
+                return (0, 0, 0)
+            }
+        }
 
         var homeTeamId: Int?
         var awayTeamId: Int?
@@ -382,8 +434,14 @@ nonisolated class GameDayService: Sendable {
         return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
     }
 
-    func fetchFaceoffCountsFromPBP(gameID: String) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    func fetchFaceoffCountsFromPBP(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard let detail = try? await fetchGameDetail(gameID: gameID) else { return (0, 0, 0) }
+
+        if !expectedHome.isEmpty && !expectedAway.isEmpty {
+            if !detailTeamsMatch(detailTeams: detail.teams ?? [], expectedHome: expectedHome, expectedAway: expectedAway) {
+                return (0, 0, 0)
+            }
+        }
         let teams = detail.teams ?? []
         guard teams.count >= 2 else { return (0, 0, 0) }
 
@@ -430,7 +488,8 @@ nonisolated class GameDayService: Sendable {
         var detailFinalMsg = game.finalMessage
         var detailStartTime = game.startTime
 
-        if let detail = try? await fetchGameDetail(gameID: game.gameID) {
+        if let detail = try? await fetchGameDetail(gameID: game.gameID),
+           detailTeamsMatch(detailTeams: detail.teams ?? [], expectedHome: game.home.names.short, expectedAway: game.away.names.short) {
             for team in (detail.teams ?? []) {
                 let color = colorFromHex(team.color ?? "#888888")
                 let record = team.record ?? ""
@@ -478,7 +537,7 @@ nonisolated class GameDayService: Sendable {
         var totalFO = 0
 
         if includeFaceoffs && (detailGameState == "live" || detailGameState == "final") {
-            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID)
+            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID, expectedHome: game.home.names.short, expectedAway: game.away.names.short)
             homeFOWon = foStats.homeFOWon
             awayFOWon = foStats.awayFOWon
             totalFO = foStats.total
@@ -510,9 +569,16 @@ nonisolated class GameDayService: Sendable {
         )
     }
 
-    func fetchFaceoffPlayers(gameID: String, teams: [BoxscoreTeamInfo]?) async -> [FaceoffPlayer] {
+    func fetchFaceoffPlayers(gameID: String, teams: [BoxscoreTeamInfo]?, expectedHome: String = "", expectedAway: String = "") async -> [FaceoffPlayer] {
         guard let boxscore = try? await fetchBoxscore(gameID: gameID),
               let teamBoxscores = boxscore.teamBoxscore else { return [] }
+
+        if !expectedHome.isEmpty && !expectedAway.isEmpty {
+            let bsTeams = teams ?? boxscore.teams ?? []
+            if !bsTeams.isEmpty && !boxscoreTeamsMatch(teams: bsTeams, expectedHome: expectedHome, expectedAway: expectedAway) {
+                return []
+            }
+        }
 
         let teamInfoMap: [Int: BoxscoreTeamInfo] = {
             var map: [Int: BoxscoreTeamInfo] = [:]
