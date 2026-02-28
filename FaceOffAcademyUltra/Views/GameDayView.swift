@@ -193,7 +193,9 @@ struct GameDayView: View {
 
             MatchupCard(game: game, expanded: true)
 
+            teamStatsSection
             faceoffSection
+            playerBoxscoreSection
         }
     }
 
@@ -280,6 +282,253 @@ struct GameDayView: View {
                 .clipShape(.rect(cornerRadius: 12))
             }
         }
+    }
+
+    private var teamStatsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "chart.bar.xaxis")
+                    .foregroundStyle(FOATheme.gold)
+                Text("Team Stats")
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                Spacer()
+                if viewModel.isLoadingBoxscore {
+                    ProgressView()
+                        .tint(FOATheme.gold)
+                        .scaleEffect(0.7)
+                }
+            }
+
+            if viewModel.teamBoxscores.count >= 2 {
+                let away = viewModel.teamBoxscores[0]
+                let home = viewModel.teamBoxscores[1]
+
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(away.teamName)
+                            .font(.caption)
+                            .fontWeight(.bold)
+                            .foregroundStyle(legibleColor(away.teamColor))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("STAT")
+                            .font(.caption2)
+                            .fontWeight(.heavy)
+                            .foregroundStyle(.white.opacity(0.4))
+                            .frame(width: 50)
+                        Text(home.teamName)
+                            .font(.caption)
+                            .fontWeight(.bold)
+                            .foregroundStyle(legibleColor(home.teamColor))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(FOATheme.surfaceBackground)
+
+                    teamStatRow(awayValue: "\(away.totalGoals)", label: "Goals", homeValue: "\(home.totalGoals)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalGoals > home.totalGoals, homeWins: home.totalGoals > away.totalGoals)
+                    teamStatRow(awayValue: "\(away.totalAssists)", label: "Assists", homeValue: "\(home.totalAssists)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalAssists > home.totalAssists, homeWins: home.totalAssists > away.totalAssists)
+                    teamStatRow(awayValue: "\(away.totalPoints)", label: "Points", homeValue: "\(home.totalPoints)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalPoints > home.totalPoints, homeWins: home.totalPoints > away.totalPoints)
+                    teamStatRow(awayValue: "\(away.totalGroundBalls)", label: "GB", homeValue: "\(home.totalGroundBalls)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalGroundBalls > home.totalGroundBalls, homeWins: home.totalGroundBalls > away.totalGroundBalls)
+                    teamStatRow(awayValue: "\(away.totalTurnovers)", label: "TO", homeValue: "\(home.totalTurnovers)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalTurnovers < home.totalTurnovers, homeWins: home.totalTurnovers < away.totalTurnovers)
+                    teamStatRow(awayValue: "\(away.totalCausedTurnovers)", label: "CT", homeValue: "\(home.totalCausedTurnovers)", awayColor: away.teamColor, homeColor: home.teamColor, awayWins: away.totalCausedTurnovers > home.totalCausedTurnovers, homeWins: home.totalCausedTurnovers > away.totalCausedTurnovers)
+                }
+                .clipShape(.rect(cornerRadius: 12))
+            } else if !viewModel.isLoadingBoxscore {
+                VStack(spacing: 8) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.title2)
+                        .foregroundStyle(.white.opacity(0.3))
+                    Text("Team stats not yet available")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .background(FOATheme.cardBackground)
+                .clipShape(.rect(cornerRadius: 12))
+            }
+        }
+    }
+
+    private func teamStatRow(awayValue: String, label: String, homeValue: String, awayColor: Color, homeColor: Color, awayWins: Bool, homeWins: Bool) -> some View {
+        HStack {
+            Text(awayValue)
+                .font(.subheadline.monospacedDigit())
+                .fontWeight(awayWins ? .bold : .medium)
+                .foregroundStyle(awayWins ? legibleColor(awayColor) : .white.opacity(0.6))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(label)
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(width: 50)
+            Text(homeValue)
+                .font(.subheadline.monospacedDigit())
+                .fontWeight(homeWins ? .bold : .medium)
+                .foregroundStyle(homeWins ? legibleColor(homeColor) : .white.opacity(0.6))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(FOATheme.cardBackground)
+    }
+
+    @State private var expandedTeamBoxscore: String?
+
+    private var playerBoxscoreSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "person.3.fill")
+                    .foregroundStyle(FOATheme.gold)
+                Text("Player Stats")
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                Spacer()
+            }
+
+            if viewModel.teamBoxscores.isEmpty && !viewModel.isLoadingBoxscore {
+                VStack(spacing: 8) {
+                    Image(systemName: "person.3")
+                        .font(.title2)
+                        .foregroundStyle(.white.opacity(0.3))
+                    Text("Player stats not yet available")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .background(FOATheme.cardBackground)
+                .clipShape(.rect(cornerRadius: 12))
+            } else {
+                ForEach(viewModel.teamBoxscores) { team in
+                    teamPlayerSection(team)
+                }
+            }
+        }
+    }
+
+    private func teamPlayerSection(_ team: TeamBoxscoreDisplay) -> some View {
+        VStack(spacing: 0) {
+            Button {
+                withAnimation(.spring(duration: 0.3)) {
+                    if expandedTeamBoxscore == team.id {
+                        expandedTeamBoxscore = nil
+                    } else {
+                        expandedTeamBoxscore = team.id
+                    }
+                }
+            } label: {
+                HStack {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(legibleColor(team.teamColor))
+                        .frame(width: 4, height: 20)
+                    Text(team.teamName)
+                        .font(.subheadline)
+                        .fontWeight(.bold)
+                        .foregroundStyle(legibleColor(team.teamColor))
+                    Spacer()
+                    Text("\(team.totalGoals)G \(team.totalAssists)A")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expandedTeamBoxscore == team.id ? 90 : 0))
+                }
+                .padding(12)
+                .background(FOATheme.surfaceBackground)
+            }
+
+            if expandedTeamBoxscore == team.id {
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text("PLAYER")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("G")
+                            .frame(width: 28)
+                        Text("A")
+                            .frame(width: 28)
+                        Text("P")
+                            .frame(width: 28)
+                        Text("GB")
+                            .frame(width: 30)
+                        Text("TO")
+                            .frame(width: 30)
+                        Text("CT")
+                            .frame(width: 30)
+                    }
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white.opacity(0.4))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(FOATheme.cardBackground.opacity(0.8))
+
+                    ForEach(team.players) { player in
+                        HStack(spacing: 0) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(player.displayName)
+                                    .font(.caption)
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                HStack(spacing: 3) {
+                                    Text("#\(player.number)")
+                                    if !player.position.isEmpty {
+                                        Text("·")
+                                        Text(player.position)
+                                    }
+                                }
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.35))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Text("\(player.goals)")
+                                .frame(width: 28)
+                                .foregroundStyle(player.goals > 0 ? .green : .white.opacity(0.4))
+                            Text("\(player.assists)")
+                                .frame(width: 28)
+                                .foregroundStyle(player.assists > 0 ? FOATheme.gold : .white.opacity(0.4))
+                            Text("\(player.points)")
+                                .frame(width: 28)
+                                .fontWeight(player.points > 0 ? .bold : .regular)
+                                .foregroundStyle(player.points > 0 ? .white : .white.opacity(0.4))
+                            Text("\(player.groundBalls)")
+                                .frame(width: 30)
+                                .foregroundStyle(player.groundBalls > 0 ? .white.opacity(0.7) : .white.opacity(0.4))
+                            Text("\(player.turnovers)")
+                                .frame(width: 30)
+                                .foregroundStyle(player.turnovers > 0 ? .orange.opacity(0.7) : .white.opacity(0.4))
+                            Text("\(player.causedTurnovers)")
+                                .frame(width: 30)
+                                .foregroundStyle(player.causedTurnovers > 0 ? .white.opacity(0.7) : .white.opacity(0.4))
+                        }
+                        .font(.caption.monospacedDigit())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(FOATheme.cardBackground)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private func legibleColor(_ color: Color) -> Color {
+        let uiColor = UIColor(color)
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        uiColor.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        if b < 0.45 {
+            let newBrightness = max(b + 0.55, 0.7)
+            let newSaturation = min(s * 1.3, 1.0)
+            return Color(UIColor(hue: h, saturation: newSaturation, brightness: newBrightness, alpha: a))
+        }
+        return color
     }
 
     private var loadingState: some View {

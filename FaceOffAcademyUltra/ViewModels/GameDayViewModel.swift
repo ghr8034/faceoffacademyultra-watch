@@ -7,6 +7,8 @@ class GameDayViewModel {
     var recentResults: [GameMatchup] = []
     var selectedGame: GameMatchup?
     var faceoffPlayers: [FaceoffPlayer] = []
+    var teamBoxscores: [TeamBoxscoreDisplay] = []
+    var isLoadingBoxscore: Bool = false
     var isLoading: Bool = false
     var isLoadingFaceoff: Bool = false
     var faceoffUnavailableReason: String?
@@ -300,14 +302,122 @@ class GameDayViewModel {
     func selectGame(_ game: GameMatchup) {
         selectedGame = game
         Task {
-            await loadFaceoffPlayers(for: game)
+            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
+            async let boxscoreTask: Void = loadFullBoxscore(for: game)
+            _ = await (faceoffTask, boxscoreTask)
         }
     }
 
     func clearSelection() {
         selectedGame = nil
         faceoffPlayers = []
+        teamBoxscores = []
         faceoffUnavailableReason = nil
+    }
+
+    func loadFullBoxscore(for game: GameMatchup) async {
+        isLoadingBoxscore = true
+        teamBoxscores = []
+
+        let ncaaId: String?
+        if let existing = game.ncaaGameID, !existing.isEmpty {
+            ncaaId = existing
+        } else {
+            ncaaId = await findNCAAGameID(for: game)
+        }
+
+        guard let ncaaId, !ncaaId.isEmpty else {
+            isLoadingBoxscore = false
+            return
+        }
+
+        guard let boxscore = try? await service.fetchBoxscore(gameID: ncaaId) else {
+            isLoadingBoxscore = false
+            return
+        }
+
+        let teams = boxscore.teams ?? []
+        let teamBoxscoreData = boxscore.teamBoxscore ?? []
+
+        if !game.homeTeam.isEmpty && !game.awayTeam.isEmpty && !teams.isEmpty {
+            let teamNames = teams.map { $0.nameShort.lowercased() }
+            let homeMatch = teamNames.contains { fuzzyBoxscoreMatch($0, game.homeTeam.lowercased()) }
+            let awayMatch = teamNames.contains { fuzzyBoxscoreMatch($0, game.awayTeam.lowercased()) }
+            if !homeMatch && !awayMatch {
+                isLoadingBoxscore = false
+                return
+            }
+        }
+
+        let flipped = !(game.ncaaHomeIsESPNHome ?? true)
+
+        var teamInfoMap: [Int: BoxscoreTeamInfo] = [:]
+        for t in teams {
+            if let tid = Int(t.teamId) {
+                teamInfoMap[tid] = t
+            }
+        }
+
+        var displays: [TeamBoxscoreDisplay] = []
+        for tb in teamBoxscoreData {
+            let info = teamInfoMap[tb.teamId]
+            let teamName = info?.nameShort ?? "Unknown"
+            let teamColor = colorFromHex(info?.color ?? "#888888")
+            var rawIsHome = info?.isHome ?? false
+            if flipped { rawIsHome = !rawIsHome }
+
+            let players = (tb.playerStats ?? []).map { p in
+                PlayerBoxscoreDisplay(
+                    id: "\(tb.teamId)-\(p.number)",
+                    firstName: p.firstName,
+                    lastName: p.lastName,
+                    number: p.number,
+                    position: p.position.uppercased(),
+                    isStarter: p.starter,
+                    goals: Int(p.goals) ?? 0,
+                    assists: Int(p.assists) ?? 0,
+                    groundBalls: Int(p.groundBalls) ?? 0,
+                    turnovers: Int(p.turnovers) ?? 0,
+                    causedTurnovers: Int(p.causedTurnovers) ?? 0
+                )
+            }.sorted { lhs, rhs in
+                if lhs.points != rhs.points { return lhs.points > rhs.points }
+                if lhs.goals != rhs.goals { return lhs.goals > rhs.goals }
+                return lhs.groundBalls > rhs.groundBalls
+            }
+
+            displays.append(TeamBoxscoreDisplay(
+                id: String(tb.teamId),
+                teamName: teamName,
+                teamColor: teamColor,
+                isHome: rawIsHome,
+                players: players
+            ))
+        }
+
+        displays.sort { !$0.isHome && $1.isHome }
+        teamBoxscores = displays
+        isLoadingBoxscore = false
+    }
+
+    private func fuzzyBoxscoreMatch(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        if a.contains(b) || b.contains(a) { return true }
+        let aTokens = Set(a.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let shared = aTokens.intersection(bTokens)
+        return shared.contains { $0.count >= 4 }
+    }
+
+    private func colorFromHex(_ hex: String) -> Color {
+        var hexSanitized = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        hexSanitized = hexSanitized.replacingOccurrences(of: "#", with: "")
+        var rgb: UInt64 = 0
+        Scanner(string: hexSanitized).scanHexInt64(&rgb)
+        let r = Double((rgb & 0xFF0000) >> 16) / 255.0
+        let g = Double((rgb & 0x00FF00) >> 8) / 255.0
+        let b = Double(rgb & 0x0000FF) / 255.0
+        return Color(red: r, green: g, blue: b)
     }
 
     func loadRecentResults() async {
