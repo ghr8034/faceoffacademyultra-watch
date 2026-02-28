@@ -375,18 +375,23 @@ struct GameDayView: View {
         .background(FOATheme.cardBackground)
     }
 
-    @State private var expandedTeamBoxscore: String?
+    @State private var collapsedTeamBoxscores: Set<String> = []
 
     private var playerBoxscoreSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "person.3.fill")
                     .foregroundStyle(FOATheme.gold)
-                Text("Player Stats")
+                Text("Live Box Score")
                     .font(.headline)
                     .fontWeight(.bold)
                     .foregroundStyle(.white)
                 Spacer()
+                if viewModel.isLoadingBoxscore {
+                    ProgressView()
+                        .tint(FOATheme.gold)
+                        .scaleEffect(0.7)
+                }
             }
 
             if viewModel.teamBoxscores.isEmpty && !viewModel.isLoadingBoxscore {
@@ -397,6 +402,9 @@ struct GameDayView: View {
                     Text("Player stats not yet available")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.4))
+                    Text("Stats appear once the game begins")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.25))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
@@ -410,14 +418,17 @@ struct GameDayView: View {
         }
     }
 
+    private var isExpanded: (String) -> Bool = { _ in true }
+
     private func teamPlayerSection(_ team: TeamBoxscoreDisplay) -> some View {
-        VStack(spacing: 0) {
+        let expanded = !collapsedTeamBoxscores.contains(team.id)
+        return VStack(spacing: 0) {
             Button {
                 withAnimation(.spring(duration: 0.3)) {
-                    if expandedTeamBoxscore == team.id {
-                        expandedTeamBoxscore = nil
+                    if collapsedTeamBoxscores.contains(team.id) {
+                        collapsedTeamBoxscores.remove(team.id)
                     } else {
-                        expandedTeamBoxscore = team.id
+                        collapsedTeamBoxscores.insert(team.id)
                     }
                 }
             } label: {
@@ -430,19 +441,19 @@ struct GameDayView: View {
                         .fontWeight(.bold)
                         .foregroundStyle(legibleColor(team.teamColor))
                     Spacer()
-                    Text("\(team.totalGoals)G \(team.totalAssists)A")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
+                    Text("\(team.totalGoals)G  \(team.totalAssists)A  \(team.totalPoints)P")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expandedTeamBoxscore == team.id ? 90 : 0))
+                        .rotationEffect(.degrees(expanded ? 0 : -90))
                 }
                 .padding(12)
                 .background(FOATheme.surfaceBackground)
             }
 
-            if expandedTeamBoxscore == team.id {
+            if expanded {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         Text("PLAYER")
