@@ -165,6 +165,7 @@ nonisolated struct PlayByPlayEntry: Codable, Sendable {
 
 nonisolated struct BoxscoreTeamInfo: Codable, Sendable {
     let teamId: String
+    let isHome: Bool?
     let nameShort: String
     let color: String?
 }
@@ -172,6 +173,26 @@ nonisolated struct BoxscoreTeamInfo: Codable, Sendable {
 nonisolated struct BoxscoreDetails: Codable, Sendable {
     let teamId: Int
     let playerStats: [PlayerStatsLacrosse]?
+    let teamStats: BoxscoreTeamStats?
+}
+
+nonisolated struct BoxscoreTeamStats: Sendable {
+    let faceoffsWon: String?
+    let faceoffsLost: String?
+    let groundBalls: String?
+}
+
+extension BoxscoreTeamStats: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        faceoffsWon = try? container.decode(String.self, forKey: .faceoffsWon)
+        faceoffsLost = try? container.decode(String.self, forKey: .faceoffsLost)
+        groundBalls = try? container.decode(String.self, forKey: .groundBalls)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case faceoffsWon, faceoffsLost, groundBalls
+    }
 }
 
 nonisolated struct PlayerStatsLacrosse: Sendable {
