@@ -202,20 +202,42 @@ class GameDayViewModel {
         }
 
         if (game.isLive || game.isFinal) {
-            var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
-            if let ncaaId, !ncaaId.isEmpty {
-                foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+            var homeFO = 0
+            var awayFO = 0
+            var totalFO = 0
+
+            if !faceoffPlayers.isEmpty {
+                let homeTeam = game.homeTeam.lowercased()
+                let awayTeam = game.awayTeam.lowercased()
+                for player in faceoffPlayers {
+                    let playerTeam = player.teamName.lowercased()
+                    if playerTeam == homeTeam || homeTeam.contains(playerTeam) || playerTeam.contains(homeTeam) {
+                        homeFO += player.faceoffsWon
+                    } else if playerTeam == awayTeam || awayTeam.contains(playerTeam) || playerTeam.contains(awayTeam) {
+                        awayFO += player.faceoffsWon
+                    }
+                }
+                totalFO = homeFO + awayFO
             }
 
-            if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
-                foStats = await backendService.fetchFaceoffStats(contestId: contestId)
-            }
-
-            if foStats.total > 0 {
-                if let idx = matchups.firstIndex(where: { $0.id == game.id }) {
+            if totalFO == 0 {
+                var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+                if let ncaaId, !ncaaId.isEmpty {
+                    foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId)
+                }
+                if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                    foStats = await backendService.fetchFaceoffStats(contestId: contestId)
+                }
+                if foStats.total > 0 {
                     let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
-                    let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
-                    let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                    homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                    awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                    totalFO = foStats.total
+                }
+            }
+
+            if totalFO > 0 {
+                if let idx = matchups.firstIndex(where: { $0.id == game.id }) {
                     matchups[idx] = GameMatchup(
                         id: game.id,
                         homeTeam: game.homeTeam,
@@ -237,7 +259,7 @@ class GameDayViewModel {
                         awayConference: game.awayConference,
                         homeFaceoffsWon: homeFO,
                         awayFaceoffsWon: awayFO,
-                        totalFaceoffs: foStats.total,
+                        totalFaceoffs: totalFO,
                         ncaaGameID: ncaaId,
                         ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
                         backendContestId: game.backendContestId
