@@ -154,7 +154,7 @@ nonisolated class GameDayService: Sendable {
         var totalFaceoffs: Int = 0
     }
 
-    func parseFaceoffStats(gameID: String, teamNameMap: [String: String]) async -> FaceoffTally {
+    func parseFaceoffStats(gameID: String, teamNameMap: [String: String], playerTeamMap: [String: String] = [:]) async -> FaceoffTally {
         guard let pbp = try? await fetchPlayByPlay(gameID: gameID) else { return FaceoffTally() }
 
         var tally = FaceoffTally()
@@ -165,7 +165,7 @@ nonisolated class GameDayService: Sendable {
                 let statTeamId = stat.teamId?.value.map { String($0) }
                 for play in (stat.plays ?? []) {
                     guard let text = play.playText?.lowercased(), text.hasPrefix("faceoff") else { continue }
-                    parseFaceoffPlay(text: text, tally: &tally, teamLookup: teamLookup, statTeamId: statTeamId)
+                    parseFaceoffPlay(text: text, tally: &tally, teamLookup: teamLookup, statTeamId: statTeamId, playerTeamMap: playerTeamMap)
                 }
             }
         }
@@ -186,66 +186,43 @@ nonisolated class GameDayService: Sendable {
         return lookup
     }
 
-    private func parseFaceoffPlay(text: String, tally: inout FaceoffTally, teamLookup: [String: String], statTeamId: String?) {
-        guard let wonRange = text.range(of: "won by ") else { return }
-        let afterWon = String(text[wonRange.upperBound...])
-        let winnerSection: String
-        if let parenIdx = afterWon.firstIndex(of: "(") {
-            winnerSection = String(afterWon[..<parenIdx]).trimmingCharacters(in: .whitespaces)
-        } else {
-            winnerSection = afterWon.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-
+    private func parseFaceoffPlay(text: String, tally: inout FaceoffTally, teamLookup: [String: String], statTeamId: String?, playerTeamMap: [String: String]) {
+        guard text.range(of: "won by ") != nil else { return }
         guard let vsRange = text.range(of: " vs ") else { return }
         let foStart = text.index(text.startIndex, offsetBy: min(8, text.count))
         guard foStart < vsRange.lowerBound else { return }
-        let foPrefix = text[foStart..<vsRange.lowerBound]
-        let player1Raw = String(foPrefix).trimmingCharacters(in: .whitespaces)
+        let player1Raw = String(text[foStart..<vsRange.lowerBound]).trimmingCharacters(in: .whitespaces)
         let afterVs = text[vsRange.upperBound...]
-        let player2Raw: String
-        if let wonIdx = afterVs.range(of: " won by ") {
-            player2Raw = String(afterVs[..<wonIdx.lowerBound]).trimmingCharacters(in: .whitespaces)
-        } else {
-            return
-        }
+        guard let wonIdx = afterVs.range(of: " won by ") else { return }
+        let player2Raw = String(afterVs[..<wonIdx.lowerBound]).trimmingCharacters(in: .whitespaces)
 
         let p1Key = normalizeName(player1Raw)
         let p2Key = normalizeName(player2Raw)
 
-        let p1IsWinner = isNameMatch(winnerSection: winnerSection, candidateName: player1Raw)
-        let p2IsWinner = isNameMatch(winnerSection: winnerSection, candidateName: player2Raw)
-
-        let winnerIsP1: Bool
-        if p1IsWinner && !p2IsWinner {
-            winnerIsP1 = true
-        } else if p2IsWinner && !p1IsWinner {
-            winnerIsP1 = false
-        } else {
-            winnerIsP1 = p1IsWinner
-        }
-
-        var winnerTeamId: String?
-        let winnerPlayerRaw = winnerIsP1 ? player1Raw : player2Raw
-        let loserPlayerRaw = winnerIsP1 ? player2Raw : player1Raw
-
-        for (key, tid) in teamLookup {
-            let winnerLower = winnerSection.lowercased()
-            if winnerLower.contains(key) || key.contains(winnerLower.prefix(min(winnerLower.count, 10))) {
-                winnerTeamId = tid
-                break
-            }
-        }
-
-        if winnerTeamId == nil {
-            if let statTeamId {
-                winnerTeamId = statTeamId
-            }
-        }
+        let winnerTeamId = statTeamId
 
         tally.totalFaceoffs += 1
 
         if let tid = winnerTeamId {
             tally.teamWins[tid, default: 0] += 1
+        }
+
+        let p1Team = lookupPlayerTeam(p1Key, raw: player1Raw, in: playerTeamMap)
+        let p2Team = lookupPlayerTeam(p2Key, raw: player2Raw, in: playerTeamMap)
+
+        let winnerIsP1: Bool
+        if let winnerTid = winnerTeamId {
+            if p1Team == winnerTid && p2Team != winnerTid {
+                winnerIsP1 = true
+            } else if p2Team == winnerTid && p1Team != winnerTid {
+                winnerIsP1 = false
+            } else if p1Team == nil && p2Team == nil {
+                winnerIsP1 = false
+            } else {
+                winnerIsP1 = p1Team == winnerTid
+            }
+        } else {
+            winnerIsP1 = false
         }
 
         let winKey = winnerIsP1 ? p1Key : p2Key
@@ -256,15 +233,22 @@ nonisolated class GameDayService: Sendable {
         }
     }
 
-    private func isNameMatch(winnerSection: String, candidateName: String) -> Bool {
-        let winLower = winnerSection.lowercased()
-        let tokens = candidateName.lowercased()
+    private func lookupPlayerTeam(_ normalizedKey: String, raw: String, in map: [String: String]) -> String? {
+        if let team = map[normalizedKey] { return team }
+        let parts = normalizedKey.split(separator: " ").map(String.init)
+        if parts.count >= 2 {
+            let reversed = parts.reversed().joined(separator: " ")
+            if let team = map[reversed] { return team }
+        }
+        let rawLower = raw.lowercased()
+            .replacingOccurrences(of: ",", with: "")
             .split(separator: " ")
             .map { $0.trimmingCharacters(in: CharacterSet.punctuationCharacters) }
-            .filter { !$0.isEmpty }
-
-        guard let lastName = tokens.first, lastName.count >= 2 else { return false }
-        return winLower.contains(lastName)
+            .joined(separator: " ")
+        if let team = map[rawLower] { return team }
+        let rawReversed = rawLower.split(separator: " ").reversed().joined(separator: " ")
+        if let team = map[rawReversed] { return team }
+        return nil
     }
 
     private func normalizeName(_ raw: String) -> String {
@@ -591,13 +575,26 @@ nonisolated class GameDayService: Sendable {
         }()
 
         var teamNameMap: [String: String] = [:]
+        var playerTeamMap: [String: String] = [:]
         for (tid, info) in teamInfoMap {
             teamNameMap[info.nameShort.lowercased()] = String(tid)
             let seoKey = info.nameShort.lowercased().replacingOccurrences(of: " ", with: "")
             teamNameMap[seoKey] = String(tid)
         }
 
-        let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap)
+        for teamStats in teamBoxscores {
+            let tid = String(teamStats.teamId)
+            for p in (teamStats.playerStats ?? []) {
+                let firstLast = "\(p.firstName) \(p.lastName)".lowercased()
+                let lastFirst = "\(p.lastName) \(p.firstName)".lowercased()
+                let normalized = normalizeName("\(p.lastName), \(p.firstName)")
+                playerTeamMap[firstLast] = tid
+                playerTeamMap[lastFirst] = tid
+                playerTeamMap[normalized] = tid
+            }
+        }
+
+        let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap, playerTeamMap: playerTeamMap)
         let hasPBPData = tally.totalFaceoffs > 0
 
         var teamFOStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)

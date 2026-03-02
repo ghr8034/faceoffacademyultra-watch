@@ -208,7 +208,20 @@ class GameDayViewModel {
             var awayFO = 0
             var totalFO = 0
 
-            if !faceoffPlayers.isEmpty {
+            var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+            if let ncaaId, !ncaaId.isEmpty {
+                foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
+            }
+            if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                foStats = await backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
+            }
+
+            if foStats.total > 0 {
+                let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                totalFO = foStats.total
+            } else if !faceoffPlayers.isEmpty {
                 let homeTeam = game.homeTeam.lowercased()
                 let awayTeam = game.awayTeam.lowercased()
                 for player in faceoffPlayers {
@@ -220,22 +233,6 @@ class GameDayViewModel {
                     }
                 }
                 totalFO = homeFO + awayFO
-            }
-
-            if totalFO == 0 {
-                var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
-                if let ncaaId, !ncaaId.isEmpty {
-                    foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
-                }
-                if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
-                    foStats = await backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
-                }
-                if foStats.total > 0 {
-                    let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
-                    homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
-                    awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
-                    totalFO = foStats.total
-                }
             }
 
             if totalFO > 0 {
