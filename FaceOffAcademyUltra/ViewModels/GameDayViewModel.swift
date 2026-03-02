@@ -96,12 +96,15 @@ class GameDayViewModel {
             while !Task.isCancelled {
                 let hasLive = matchups.contains(where: \.isLive)
                 let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
-                let interval: Duration = hasLive ? .seconds(15) : (hasGamesExpectingScores ? .seconds(30) : .seconds(45))
+                let interval: Duration = hasLive ? .seconds(10) : (hasGamesExpectingScores ? .seconds(20) : .seconds(45))
                 try? await Task.sleep(for: interval)
                 if !Task.isCancelled {
                     if isToday {
                         matchupCache.removeAll()
                         await loadMatchups()
+                        if hasLive {
+                            await refreshLiveFaceoffStats()
+                        }
                         if let game = selectedGame {
                             await loadFaceoffPlayers(for: game)
                         }
@@ -126,7 +129,7 @@ class GameDayViewModel {
             let cacheAge = Date().timeIntervalSince(cached.timestamp)
             let allFinal = cached.matchups.allSatisfy { $0.isFinal || $0.isUpcoming }
             let hasLive = cached.matchups.contains(where: \.isLive)
-            if hasLive && cacheAge < 10 {
+            if hasLive && cacheAge < 5 {
                 matchups = cached.matchups
                 lastUpdated = cached.timestamp
                 isLoading = false
@@ -436,6 +439,71 @@ class GameDayViewModel {
 
         recentResults = Array(results.prefix(10))
         isLoadingRecent = false
+    }
+
+    private func refreshLiveFaceoffStats() async {
+        let liveGames = matchups.filter { $0.isLive }
+        guard !liveGames.isEmpty else { return }
+
+        let updated = await withTaskGroup(of: (String, Int, Int, Int)?.self) { group in
+            for game in liveGames {
+                group.addTask {
+                    var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+
+                    if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty {
+                        foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
+                    }
+                    if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                        foStats = await self.backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
+                    }
+
+                    guard foStats.total > 0 else { return nil }
+
+                    let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                    let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                    let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                    return (game.id, homeFO, awayFO, foStats.total)
+                }
+            }
+            var results: [(String, Int, Int, Int)] = []
+            for await result in group {
+                if let result { results.append(result) }
+            }
+            return results
+        }
+
+        for (gameId, homeFO, awayFO, totalFO) in updated {
+            guard let idx = matchups.firstIndex(where: { $0.id == gameId }) else { continue }
+            let game = matchups[idx]
+            if totalFO > game.totalFaceoffs || (homeFO + awayFO) > (game.homeFaceoffsWon + game.awayFaceoffsWon) {
+                matchups[idx] = GameMatchup(
+                    id: game.id,
+                    homeTeam: game.homeTeam,
+                    awayTeam: game.awayTeam,
+                    homeScore: game.homeScore,
+                    awayScore: game.awayScore,
+                    homeColor: game.homeColor,
+                    awayColor: game.awayColor,
+                    homeRecord: game.homeRecord,
+                    awayRecord: game.awayRecord,
+                    homeRank: game.homeRank,
+                    awayRank: game.awayRank,
+                    gameState: game.gameState,
+                    startTime: game.startTime,
+                    currentPeriod: game.currentPeriod,
+                    contestClock: game.contestClock,
+                    finalMessage: game.finalMessage,
+                    homeConference: game.homeConference,
+                    awayConference: game.awayConference,
+                    homeFaceoffsWon: homeFO,
+                    awayFaceoffsWon: awayFO,
+                    totalFaceoffs: totalFO,
+                    ncaaGameID: game.ncaaGameID,
+                    ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
+                    backendContestId: game.backendContestId
+                )
+            }
+        }
     }
 
     func switchDivision(to division: NCAADivision) {
