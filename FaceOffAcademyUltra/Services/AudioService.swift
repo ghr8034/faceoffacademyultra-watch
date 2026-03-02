@@ -14,15 +14,18 @@ class AudioService: NSObject {
     var lastPlayedSound: String = ""
     var audioPlaybackConfirmed: Bool = false
     private var sessionActivated: Bool = false
+    private var isDrillActive: Bool = false
     private let drillVolume: Float = 2.34375
 
     override init() {
         super.init()
         activateSession()
         preloadPlayers()
+        setupInterruptionHandling()
     }
 
     func setupAudioSession() {
+        isDrillActive = true
         activateSession()
         preloadPlayers()
         startSilenceKeepAlive()
@@ -32,12 +35,47 @@ class AudioService: NSObject {
         guard !sessionActivated else { return }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay, .mixWithOthers])
+            try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             try session.overrideOutputAudioPort(.none)
             sessionActivated = true
         } catch {
             print("[AudioService] Session error: \(error)")
+        }
+    }
+
+    private func setupInterruptionHandling() {
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: nil
+        ) { [weak self] notification in
+            Task { @MainActor [weak self] in
+                self?.handleInterruption(notification)
+            }
+        }
+    }
+
+    private func handleInterruption(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+
+        switch type {
+        case .began:
+            break
+        case .ended:
+            let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+            if options.contains(.shouldResume) || isDrillActive {
+                sessionActivated = false
+                activateSession()
+                if isDrillActive {
+                    startSilenceKeepAlive()
+                }
+            }
+        @unknown default:
+            break
         }
     }
 
@@ -336,6 +374,7 @@ class AudioService: NSObject {
     }
 
     func stopAll() {
+        isDrillActive = false
         downPlayer?.stop()
         setPlayer?.stop()
         swizzlePlayer?.stop()
@@ -344,7 +383,6 @@ class AudioService: NSObject {
         sessionCompletePlayer?.stop()
         synthesizer.stopSpeaking(at: .immediate)
         stopSilenceKeepAlive()
-        sessionActivated = false
         downPlayer = nil
         setPlayer = nil
         swizzlePlayer = nil
