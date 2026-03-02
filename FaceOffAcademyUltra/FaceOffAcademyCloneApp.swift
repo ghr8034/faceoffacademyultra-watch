@@ -16,6 +16,12 @@ struct FaceOffAcademyCloneApp: App {
                 }
                 .task {
                     await pushService.refreshPermissionStatus()
+                    if authService.isAuthenticated && !authService.currentUserEmail.isEmpty {
+                        await supabaseService.syncPlayerProfile(
+                            email: authService.currentUserEmail,
+                            profile: storageService.profile
+                        )
+                    }
                 }
         }
     }

@@ -241,6 +241,7 @@ class SupabaseService {
             .filter { !$0.isEmpty }
             .joined(separator: " ")
         let profileId = deterministicUUID(from: email)
+        let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
         let payload = ProfileUpsertPayload(
             id: profileId.uuidString,
             name: name,
@@ -248,7 +249,15 @@ class SupabaseService {
             state: profile.state,
             phone: profile.cellPhone,
             position: profile.position,
-            pushConsent: false
+            pushConsent: false,
+            highSchool: profile.highSchool,
+            clubTeam: profile.clubTeam,
+            graduationYear: profile.graduationYear,
+            foaCoach: profile.foaCoach,
+            contactEmail: profile.contactEmail,
+            highlightLink1: links[0],
+            highlightLink2: links[1],
+            highlightLink3: links[2]
         )
         do {
             try await supabase
@@ -393,6 +402,14 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
     let position: String?
     let pushConsent: Bool?
     let createdAt: String?
+    let highSchool: String?
+    let clubTeam: String?
+    let graduationYear: String?
+    let foaCoach: String?
+    let contactEmail: String?
+    let highlightLink1: String?
+    let highlightLink2: String?
+    let highlightLink3: String?
 
     nonisolated enum CodingKeys: String, CodingKey {
         case id
@@ -403,6 +420,14 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
         case position
         case pushConsent = "push_consent"
         case createdAt = "created_at"
+        case highSchool = "high_school"
+        case clubTeam = "club_team"
+        case graduationYear = "graduation_year"
+        case foaCoach = "foa_coach"
+        case contactEmail = "contact_email"
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
     }
 }
 
@@ -414,6 +439,14 @@ nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
     let phone: String
     let position: String
     let pushConsent: Bool
+    let highSchool: String
+    let clubTeam: String
+    let graduationYear: String
+    let foaCoach: String
+    let contactEmail: String
+    let highlightLink1: String
+    let highlightLink2: String
+    let highlightLink3: String
 
     nonisolated enum CodingKeys: String, CodingKey {
         case id
@@ -423,6 +456,14 @@ nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
         case phone
         case position
         case pushConsent = "push_consent"
+        case highSchool = "high_school"
+        case clubTeam = "club_team"
+        case graduationYear = "graduation_year"
+        case foaCoach = "foa_coach"
+        case contactEmail = "contact_email"
+        case highlightLink1 = "highlight_link_1"
+        case highlightLink2 = "highlight_link_2"
+        case highlightLink3 = "highlight_link_3"
     }
 }
 
