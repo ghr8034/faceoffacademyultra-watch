@@ -16,7 +16,7 @@ struct TechniqueReminderView: View {
                     reminderList
                 }
             }
-            .navigationTitle("Technique Reminders")
+            .navigationTitle("BYO Training Program")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {

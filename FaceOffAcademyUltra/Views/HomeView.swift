@@ -242,11 +242,7 @@ struct HomeView: View {
                     pendingDestination = .foaPlus
                     showMenu = false
                 }
-                menuRow(icon: "hand.raised.fingers.spread.fill", title: "Hand Speed Tracker", color: .purple) {
-                    pendingDestination = .handSpeed
-                    showMenu = false
-                }
-                menuRow(icon: "bell.badge.fill", title: "Technique Reminders", color: .green) {
+                menuRow(icon: "bell.badge.fill", title: "BYO Training Program", color: .green) {
                     pendingDestination = .reminders
                     showMenu = false
                 }

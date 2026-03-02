@@ -210,7 +210,7 @@ struct FOAReminderWidget: Widget {
         StaticConfiguration(kind: kind, provider: FOAReminderProvider()) { entry in
             FOAReminderWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Technique Reminder")
+        .configurationDisplayName("BYO Training Program")
         .description("Daily reminders to work on faceoff techniques.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
