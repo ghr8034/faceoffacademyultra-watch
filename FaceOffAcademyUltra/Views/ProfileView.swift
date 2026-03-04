@@ -19,6 +19,7 @@ struct ProfileView: View {
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
+    @State private var isSigningOut: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
@@ -128,13 +129,18 @@ struct ProfileView: View {
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(350))
-                        authService.signOut()
-                    }
+                    isSigningOut = true
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
+            }
+            .onChange(of: showSignOutConfirmation) { _, isPresented in
+                if !isPresented && isSigningOut {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        authService.signOut()
+                    }
+                }
             }
         }
     }
