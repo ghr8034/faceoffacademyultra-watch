@@ -267,7 +267,7 @@ struct DrillSettingsView: View {
                         .monospacedDigit()
                 }
 
-                Slider(value: $settings.playTimeAfterWhistle, in: 0.5...5, step: 0.5)
+                Slider(value: $settings.playTimeAfterWhistle, in: 0.5...30, step: 0.5)
                     .tint(FOATheme.gold)
             }
         }
