@@ -234,13 +234,23 @@ function parseFaceoffFromBoxscore(html: string): {
   const teams: FaceoffTeamData[] = [];
   const players: FaceoffPlayerData[] = [];
 
-  const teamFOMatches = [
-    ...html.matchAll(/Faceoffs(?:\s+Won)?[^<]*<[^>]*>\s*(\d+)/gi),
+  const teamFOPatterns = [
+    /Faceoffs?\s*Won[^<]*<[^>]*>\s*(\d+)/gi,
+    /FO\s*Won[^<]*<[^>]*>\s*(\d+)/gi,
+    /FOW[^<]*<[^>]*>\s*(\d+)/gi,
+    /Faceoffs?[^<]*<[^>]*>\s*(\d+)/gi,
   ];
 
-  const teamNames = [...html.matchAll(/<th[^>]*colspan[^>]*>([^<]+)/gi)].map(
-    (m) => m[1].trim()
-  );
+  let teamFOMatches: RegExpMatchArray[] = [];
+  for (const pattern of teamFOPatterns) {
+    teamFOMatches = [...html.matchAll(pattern)];
+    if (teamFOMatches.length >= 2) break;
+  }
+
+  const teamNameMatches = [...html.matchAll(/<th[^>]*colspan[^>]*>([^<]+)/gi)];
+  const teamNames = teamNameMatches
+    .map((m) => m[1].trim())
+    .filter((n) => n.length > 1 && !/^\d+$/.test(n) && !/period|quarter|half|total|stat/i.test(n));
 
   for (let i = 0; i < teamFOMatches.length && i < 2; i++) {
     teams.push({
@@ -263,13 +273,13 @@ function parseFaceoffFromBoxscore(html: string): {
     const headerRow = block.match(/<tr[^>]*>([\s\S]*?)<\/tr>/i);
     if (!headerRow) continue;
 
-    const headers = [...headerRow[1].matchAll(/<t[hd][^>]*>([^<]*)<\/t[hd]>/gi)].map(
-      (m) => m[1].trim().toLowerCase()
+    const headers = [...headerRow[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(
+      (m) => m[1].replace(/<[^>]*>/g, "").trim().toLowerCase()
     );
 
-    const foWonIdx = headers.findIndex((h) => h === "fo won" || h === "fow" || h === "faceoffs won");
-    const foLostIdx = headers.findIndex((h) => h === "fo lost" || h === "fol" || h === "faceoffs lost");
-    const gbIdx = headers.findIndex((h) => h === "gb" || h === "ground balls");
+    const foWonIdx = headers.findIndex((h) => /^(fo\s*won|fow|faceoffs?\s*won)$/.test(h));
+    const foLostIdx = headers.findIndex((h) => /^(fo\s*lost|fol|faceoffs?\s*lost)$/.test(h));
+    const gbIdx = headers.findIndex((h) => /^(gb|ground\s*balls?)$/.test(h));
     const nameIdx = headers.findIndex((h) => h === "player" || h === "name" || h === "");
 
     if (foWonIdx === -1 && foLostIdx === -1) continue;
@@ -297,7 +307,7 @@ function parseFaceoffFromBoxscore(html: string): {
         playerName = cells[0];
       }
 
-      if (playerName.toLowerCase() === "totals" || playerName.toLowerCase() === "team") continue;
+      if (/^(totals?|team|total)$/i.test(playerName)) continue;
 
       players.push({
         name: playerName,
@@ -305,6 +315,23 @@ function parseFaceoffFromBoxscore(html: string): {
         faceoffsWon: foWon,
         faceoffsLost: foLost,
         groundBalls: gb,
+      });
+    }
+  }
+
+  if (teams.length === 0 && players.length > 0) {
+    const teamMap = new Map<string, { won: number; lost: number }>();
+    for (const p of players) {
+      const existing = teamMap.get(p.team) || { won: 0, lost: 0 };
+      existing.won += p.faceoffsWon;
+      existing.lost += p.faceoffsLost;
+      teamMap.set(p.team, existing);
+    }
+    for (const [name, stats] of teamMap) {
+      teams.push({
+        teamName: name,
+        faceoffsWon: stats.won,
+        faceoffsLost: stats.lost,
       });
     }
   }

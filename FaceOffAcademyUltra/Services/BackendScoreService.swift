@@ -132,15 +132,15 @@ nonisolated class BackendScoreService: Sendable {
         guard teams.count >= 2 else { return (0, 0, 0) }
 
         if !homeTeam.isEmpty {
-            let homeNorm = homeTeam.lowercased()
-            let awayNorm = awayTeam.lowercased()
+            let homeNorm = normalizeForMatch(homeTeam)
+            let awayNorm = normalizeForMatch(awayTeam)
             var homeFO = 0
             var awayFO = 0
             for team in teams {
-                let tn = team.teamName.lowercased()
-                if tn == homeNorm || tn.contains(homeNorm) || homeNorm.contains(tn) {
+                let tn = normalizeForMatch(team.teamName)
+                if fuzzyMatch(tn, homeNorm) {
                     homeFO = team.faceoffsWon
-                } else if tn == awayNorm || tn.contains(awayNorm) || awayNorm.contains(tn) {
+                } else if fuzzyMatch(tn, awayNorm) {
                     awayFO = team.faceoffsWon
                 }
             }
@@ -153,6 +153,23 @@ nonisolated class BackendScoreService: Sendable {
         let team0 = teams[0]
         let team1 = teams[1]
         return (team1.faceoffsWon, team0.faceoffsWon, total)
+    }
+
+    private func normalizeForMatch(_ name: String) -> String {
+        name.lowercased()
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "\u{2019}", with: "")
+            .replacingOccurrences(of: "-", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    private func fuzzyMatch(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        if a.contains(b) || b.contains(a) { return true }
+        let aTokens = Set(a.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let shared = aTokens.intersection(bTokens)
+        return shared.contains { $0.count >= 3 }
     }
 
     func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {

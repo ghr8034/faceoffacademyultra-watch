@@ -694,13 +694,12 @@ class GameDayViewModel {
     }
 
     private func fetchInlineFaceoffStats(for games: [GameMatchup]) async -> [GameMatchup] {
-        let activeGames = games.filter { ($0.gameState == "live" || $0.gameState == "final") && $0.totalFaceoffs == 0 }
-        guard !activeGames.isEmpty else { return games }
-
-        let eligibleGames = activeGames.filter { game in
+        let eligibleGames = games.filter { game in
+            guard game.gameState == "live" || game.gameState == "final" else { return false }
+            if game.totalFaceoffs > 0 { return false }
             if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty { return true }
             if let contestId = game.backendContestId, !contestId.isEmpty { return true }
-            return true
+            return false
         }
         guard !eligibleGames.isEmpty else { return games }
 
@@ -814,18 +813,22 @@ class GameDayViewModel {
         var result = name.lowercased()
             .replacingOccurrences(of: "st.", with: "saint")
             .replacingOccurrences(of: "st ", with: "saint ")
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "\u{2019}", with: "")
+            .replacingOccurrences(of: "-", with: " ")
             .trimmingCharacters(in: .whitespaces)
 
         let aliases: [String: String] = [
             "liu": "long island",
+            "liu brooklyn": "long island",
             "long island university": "long island",
             "long island universi": "long island",
             "liup": "long island",
             "umass": "massachusetts",
             "umass lowell": "umass lowell",
             "uconn": "connecticut",
-            "umbc": "maryland-baltimore county",
-            "maryland-baltimore county": "umbc",
+            "umbc": "maryland baltimore county",
+            "maryland baltimore county": "maryland baltimore county",
             "unc": "north carolina",
             "ole miss": "mississippi",
             "pitt": "pittsburgh",
@@ -833,18 +836,16 @@ class GameDayViewModel {
             "osu": "ohio state",
             "bu": "boston university",
             "njit": "new jersey tech",
-            "sju": "saint joseph's",
-            "saint joseph's": "saint josephs",
+            "sju": "saint josephs",
             "saint josephs": "saint josephs",
             "usafa": "air force",
             "air force falcons": "air force",
             "siena saints": "siena",
             "saint bonaventure": "saint bonaventure",
             "bonaventure": "saint bonaventure",
-            "mount saint mary's": "mount saint marys",
             "mount saint marys": "mount saint marys",
-            "mt saint mary's": "mount saint marys",
-            "mt. saint mary's": "mount saint marys",
+            "mt saint marys": "mount saint marys",
+            "mt. saint marys": "mount saint marys",
             "hobart": "hobart",
             "hobart william smith": "hobart",
             "le moyne": "le moyne",
@@ -858,6 +859,25 @@ class GameDayViewModel {
             "rutgers scarlet knights": "rutgers",
             "monmouth hawks": "monmouth",
             "bellarmine knights": "bellarmine",
+            "ualbany": "albany",
+            "saint johns": "saint johns",
+            "johns hopkins": "johns hopkins",
+            "penn": "pennsylvania",
+            "army west point": "army",
+            "army black knights": "army",
+            "navy midshipmen": "navy",
+            "rpi": "rensselaer",
+            "rensselaer polytechnic": "rensselaer",
+            "uml": "umass lowell",
+            "sbu": "stony brook",
+            "uri": "rhode island",
+            "sacred heart pioneers": "sacred heart",
+            "wagner seahawks": "wagner",
+            "detroit mercy": "detroit",
+            "detroit mercy titans": "detroit",
+            "loyola maryland": "loyola",
+            "loyola md": "loyola",
+            "umass amherst": "massachusetts",
         ]
 
         if let alias = aliases[result] {

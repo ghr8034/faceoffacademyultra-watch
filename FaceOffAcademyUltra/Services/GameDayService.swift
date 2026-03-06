@@ -57,12 +57,15 @@ nonisolated class GameDayService: Sendable {
 
     private func fuzzyNameMatch(_ a: String, _ b: String) -> Bool {
         if a == b { return true }
-        if a.contains(b) || b.contains(a) { return true }
-        let aTokens = Set(a.split(separator: " ").map(String.init).filter { $0.count > 2 })
-        let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let aNorm = a.replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\u{2019}", with: "").replacingOccurrences(of: "-", with: " ")
+        let bNorm = b.replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\u{2019}", with: "").replacingOccurrences(of: "-", with: " ")
+        if aNorm == bNorm { return true }
+        if aNorm.contains(bNorm) || bNorm.contains(aNorm) { return true }
+        let aTokens = Set(aNorm.split(separator: " ").map(String.init).filter { $0.count > 2 })
+        let bTokens = Set(bNorm.split(separator: " ").map(String.init).filter { $0.count > 2 })
         let shared = aTokens.intersection(bTokens)
         if shared.isEmpty { return false }
-        return shared.contains { $0.count >= 4 }
+        return shared.contains { $0.count >= 3 }
     }
 
     private func fetchWithRetry(from url: URL, retries: Int = 2) async throws -> Data {
@@ -339,35 +342,33 @@ nonisolated class GameDayService: Sendable {
             let teams = teamStats.teams ?? []
             let boxscores = teamStats.teamBoxscore ?? []
 
-            if !expectedHome.isEmpty && !expectedAway.isEmpty && !teams.isEmpty {
-                if !teamStatsTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway) {
-                    return (0, 0, 0)
-                }
-            }
+            let teamsMatch = expectedHome.isEmpty || expectedAway.isEmpty || teams.isEmpty || teamStatsTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway)
 
-            var homeTeamId: Int?
-            var awayTeamId: Int?
-            for team in teams {
-                if team.isHome {
-                    homeTeamId = Int(team.teamId)
-                } else {
-                    awayTeamId = Int(team.teamId)
+            if teamsMatch {
+                var homeTeamId: Int?
+                var awayTeamId: Int?
+                for team in teams {
+                    if team.isHome {
+                        homeTeamId = Int(team.teamId)
+                    } else {
+                        awayTeamId = Int(team.teamId)
+                    }
                 }
-            }
 
-            var homeFOWon = 0
-            var awayFOWon = 0
-            for bs in boxscores {
-                let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
-                if bs.teamId == homeTeamId {
-                    homeFOWon = won
-                } else if bs.teamId == awayTeamId {
-                    awayFOWon = won
+                var homeFOWon = 0
+                var awayFOWon = 0
+                for bs in boxscores {
+                    let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
+                    if bs.teamId == homeTeamId {
+                        homeFOWon = won
+                    } else if bs.teamId == awayTeamId {
+                        awayFOWon = won
+                    }
                 }
-            }
 
-            if homeFOWon + awayFOWon > 0 {
-                return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
+                if homeFOWon + awayFOWon > 0 {
+                    return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
+                }
             }
         }
 
@@ -385,11 +386,8 @@ nonisolated class GameDayService: Sendable {
         let teams = boxscore.teams ?? []
         let teamBoxscores = boxscore.teamBoxscore ?? []
 
-        if !expectedHome.isEmpty && !expectedAway.isEmpty && !teams.isEmpty {
-            if !boxscoreTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway) {
-                return (0, 0, 0)
-            }
-        }
+        let teamsMatch = expectedHome.isEmpty || expectedAway.isEmpty || teams.isEmpty || boxscoreTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway)
+        guard teamsMatch else { return (0, 0, 0) }
 
         var homeTeamId: Int?
         var awayTeamId: Int?
