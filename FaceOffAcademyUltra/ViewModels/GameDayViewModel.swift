@@ -102,7 +102,8 @@ class GameDayViewModel {
                     if isToday {
                         matchupCache.removeAll()
                         await loadMatchups()
-                        if hasLive {
+                        let hasMissingFOStats = matchups.contains { ($0.isLive || $0.isFinal) && $0.totalFaceoffs == 0 }
+                        if hasLive || hasMissingFOStats {
                             await refreshLiveFaceoffStats()
                         }
                         if let game = selectedGame {
@@ -442,18 +443,33 @@ class GameDayViewModel {
     }
 
     private func refreshLiveFaceoffStats() async {
-        let liveGames = matchups.filter { $0.isLive }
-        guard !liveGames.isEmpty else { return }
+        let eligibleGames = matchups.filter { game in
+            if game.isLive { return true }
+            if game.isFinal && game.totalFaceoffs == 0 { return true }
+            return false
+        }
+        guard !eligibleGames.isEmpty else { return }
 
         let updated = await withTaskGroup(of: (String, Int, Int, Int)?.self) { group in
-            for game in liveGames {
+            for game in eligibleGames {
                 group.addTask {
+                    let ncaaId = game.ncaaGameID ?? ""
+                    let contestId = game.backendContestId
+
                     var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
-                    if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty {
+                    if !ncaaId.isEmpty && self.backendService.isAvailable {
+                        let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
+                        if combinedStats.total > 0 {
+                            foStats = combinedStats
+                        }
+                    }
+
+                    if foStats.total == 0 && !ncaaId.isEmpty {
                         foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
                     }
-                    if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+
+                    if foStats.total == 0, let contestId, !contestId.isEmpty {
                         foStats = await self.backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
                     }
 
@@ -706,13 +722,22 @@ class GameDayViewModel {
         let updated = await withTaskGroup(of: GameMatchup.self) { group in
             for game in eligibleGames {
                 group.addTask {
+                    let ncaaId = game.ncaaGameID ?? ""
+                    let contestId = game.backendContestId
                     var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
-                    if let ncaaId = game.ncaaGameID, !ncaaId.isEmpty {
+                    if !ncaaId.isEmpty && self.backendService.isAvailable {
+                        let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
+                        if combinedStats.total > 0 {
+                            foStats = combinedStats
+                        }
+                    }
+
+                    if foStats.total == 0 && !ncaaId.isEmpty {
                         foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
                     }
 
-                    if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
+                    if foStats.total == 0, let contestId, !contestId.isEmpty {
                         foStats = await self.backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
                     }
 

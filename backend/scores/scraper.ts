@@ -8,6 +8,27 @@ const SEASON_DIVISION_IDS: Record<string, number> = {
   d3: 18725,
 };
 
+const NCAA_API_BASE = "https://ncaa-api.henrygd.me";
+
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
+
+const scoreboardCache = new Map<string, CacheEntry<ScrapedGame[]>>();
+const boxscoreCache = new Map<string, CacheEntry<{ teams: FaceoffTeamData[]; players: FaceoffPlayerData[] }>>();
+const ncaaTeamStatsCache = new Map<string, CacheEntry<any>>();
+
+const SCOREBOARD_TTL = 30_000;
+const BOXSCORE_LIVE_TTL = 20_000;
+const BOXSCORE_FINAL_TTL = 300_000;
+const NCAA_STATS_TTL = 15_000;
+
+function isCacheValid<T>(entry: CacheEntry<T> | undefined, ttl: number): entry is CacheEntry<T> {
+  if (!entry) return false;
+  return Date.now() - entry.timestamp < ttl;
+}
+
 interface ScrapedGame {
   awayTeam: string;
   homeTeam: string;
@@ -146,6 +167,18 @@ app.get("/scoreboard/:division", async (c) => {
     gameDate = `${month}/${day}/${year}`;
   }
 
+  const cacheKey = `${division}-${gameDate}`;
+  const cached = scoreboardCache.get(cacheKey);
+  if (isCacheValid(cached, SCOREBOARD_TTL)) {
+    return c.json({
+      division,
+      date: gameDate,
+      games: cached.data,
+      scrapedAt: new Date(cached.timestamp).toISOString(),
+      cached: true,
+    });
+  }
+
   const url = `https://stats.ncaa.org/season_divisions/${seasonDivId}/livestream_scoreboards?utf8=%E2%9C%93&game_date=${encodeURIComponent(
     gameDate
   )}&conference_id=0&commit=Submit`;
@@ -169,6 +202,8 @@ app.get("/scoreboard/:division", async (c) => {
     const html = await response.text();
     const games = parseGamesFromHTML(html);
 
+    scoreboardCache.set(cacheKey, { data: games, timestamp: Date.now() });
+
     return c.json({
       division,
       date: gameDate,
@@ -185,6 +220,21 @@ app.get("/scoreboard/:division", async (c) => {
 
 app.get("/boxscore/:contestId", async (c) => {
   const contestId = c.req.param("contestId");
+
+  const cached = boxscoreCache.get(contestId);
+  if (cached) {
+    const hasFOData = cached.data.teams.length > 0 && cached.data.teams.some(t => t.faceoffsWon > 0);
+    const ttl = hasFOData ? BOXSCORE_FINAL_TTL : BOXSCORE_LIVE_TTL;
+    if (isCacheValid(cached, ttl)) {
+      return c.json({
+        contestId,
+        faceoffs: cached.data,
+        scrapedAt: new Date(cached.timestamp).toISOString(),
+        cached: true,
+      });
+    }
+  }
+
   const url = `https://stats.ncaa.org/contests/${contestId}/box_score`;
 
   try {
@@ -203,6 +253,8 @@ app.get("/boxscore/:contestId", async (c) => {
     const html = await response.text();
     const faceoffData = parseFaceoffFromBoxscore(html);
 
+    boxscoreCache.set(contestId, { data: faceoffData, timestamp: Date.now() });
+
     return c.json({
       contestId,
       faceoffs: faceoffData,
@@ -211,6 +263,167 @@ app.get("/boxscore/:contestId", async (c) => {
   } catch (error) {
     return c.json({ error: "Scraper error", message: String(error) }, 500);
   }
+});
+
+app.get("/ncaa-team-stats/:gameId", async (c) => {
+  const gameId = c.req.param("gameId");
+
+  const cached = ncaaTeamStatsCache.get(gameId);
+  if (isCacheValid(cached, NCAA_STATS_TTL)) {
+    return c.json({ ...cached.data, cached: true });
+  }
+
+  try {
+    const response = await fetch(`${NCAA_API_BASE}/game/${gameId}/team-stats`, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+
+    if (!response.ok) {
+      return c.json({ error: "NCAA API unavailable", status: response.status }, 502);
+    }
+
+    const data = await response.json();
+    ncaaTeamStatsCache.set(gameId, { data, timestamp: Date.now() });
+    return c.json(data);
+  } catch (error) {
+    return c.json({ error: "NCAA API error", message: String(error) }, 500);
+  }
+});
+
+app.get("/ncaa-boxscore/:gameId", async (c) => {
+  const gameId = c.req.param("gameId");
+
+  const cacheKey = `ncaa-bs-${gameId}`;
+  const cached = ncaaTeamStatsCache.get(cacheKey);
+  if (isCacheValid(cached, NCAA_STATS_TTL)) {
+    return c.json({ ...cached.data, cached: true });
+  }
+
+  try {
+    const response = await fetch(`${NCAA_API_BASE}/game/${gameId}/boxscore`, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+
+    if (!response.ok) {
+      return c.json({ error: "NCAA API unavailable", status: response.status }, 502);
+    }
+
+    const data = await response.json();
+    ncaaTeamStatsCache.set(cacheKey, { data, timestamp: Date.now() });
+    return c.json(data);
+  } catch (error) {
+    return c.json({ error: "NCAA API error", message: String(error) }, 500);
+  }
+});
+
+app.get("/faceoff-stats/:gameId", async (c) => {
+  const gameId = c.req.param("gameId");
+  const contestId = c.req.query("contestId") || "";
+
+  const results: { source: string; homeFOWon: number; awayFOWon: number; total: number; teams: FaceoffTeamData[]; players: FaceoffPlayerData[] }[] = [];
+
+  const fetchPromises: Promise<void>[] = [];
+
+  fetchPromises.push(
+    (async () => {
+      try {
+        const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/team-stats`, {
+          headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+        });
+        if (!res.ok) return;
+        const data = await res.json() as any;
+        const teams = data.teams || [];
+        const boxscores = data.teamBoxscore || [];
+        let homeTeamId: number | undefined;
+        let awayTeamId: number | undefined;
+        for (const t of teams) {
+          if (t.isHome) homeTeamId = parseInt(t.teamId);
+          else awayTeamId = parseInt(t.teamId);
+        }
+        let homeFO = 0, awayFO = 0;
+        for (const bs of boxscores) {
+          const won = parseInt(bs.teamStats?.faceoffsWon || "0") || 0;
+          if (bs.teamId === homeTeamId) homeFO = won;
+          else if (bs.teamId === awayTeamId) awayFO = won;
+        }
+        if (homeFO + awayFO > 0) {
+          results.push({ source: "ncaa-team-stats", homeFOWon: homeFO, awayFOWon: awayFO, total: homeFO + awayFO, teams: [], players: [] });
+        }
+      } catch {}
+    })()
+  );
+
+  fetchPromises.push(
+    (async () => {
+      try {
+        const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/boxscore`, {
+          headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+        });
+        if (!res.ok) return;
+        const data = await res.json() as any;
+        const teams = data.teams || [];
+        const boxscores = data.teamBoxscore || [];
+        let homeTeamId: number | undefined;
+        let awayTeamId: number | undefined;
+        for (const t of teams) {
+          const tid = parseInt(t.teamId);
+          if (t.isHome) homeTeamId = tid;
+          else awayTeamId = tid;
+        }
+        let homeFO = 0, awayFO = 0;
+        for (const bs of boxscores) {
+          const won = parseInt(bs.teamStats?.faceoffsWon || "0") || 0;
+          if (bs.teamId === homeTeamId) homeFO = won;
+          else if (bs.teamId === awayTeamId) awayFO = won;
+        }
+        if (homeFO + awayFO > 0) {
+          results.push({ source: "ncaa-boxscore", homeFOWon: homeFO, awayFOWon: awayFO, total: homeFO + awayFO, teams: [], players: [] });
+        }
+      } catch {}
+    })()
+  );
+
+  if (contestId) {
+    fetchPromises.push(
+      (async () => {
+        try {
+          const res = await fetch(`https://stats.ncaa.org/contests/${contestId}/box_score`, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+              Accept: "text/html",
+            },
+          });
+          if (!res.ok) return;
+          const html = await res.text();
+          const parsed = parseFaceoffFromBoxscore(html);
+          const total = parsed.teams.reduce((sum, t) => sum + t.faceoffsWon, 0);
+          if (total > 0) {
+            results.push({
+              source: "stats-ncaa-scrape",
+              homeFOWon: parsed.teams[1]?.faceoffsWon || 0,
+              awayFOWon: parsed.teams[0]?.faceoffsWon || 0,
+              total,
+              teams: parsed.teams,
+              players: parsed.players,
+            });
+          }
+        } catch {}
+      })()
+    );
+  }
+
+  await Promise.all(fetchPromises);
+
+  const best = results.sort((a, b) => b.total - a.total)[0];
+
+  return c.json({
+    gameId,
+    contestId,
+    hasFaceoffData: !!best,
+    faceoffs: best || { source: "none", homeFOWon: 0, awayFOWon: 0, total: 0, teams: [], players: [] },
+    allSources: results.map(r => ({ source: r.source, total: r.total })),
+    fetchedAt: new Date().toISOString(),
+  });
 });
 
 interface FaceoffTeamData {

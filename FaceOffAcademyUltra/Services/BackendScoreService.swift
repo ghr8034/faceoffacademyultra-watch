@@ -26,6 +26,21 @@ nonisolated struct BackendBoxscoreResponse: Codable, Sendable {
     let scrapedAt: String
 }
 
+nonisolated struct BackendCombinedFaceoffResponse: Codable, Sendable {
+    let gameId: String
+    let contestId: String?
+    let hasFaceoffData: Bool
+    let faceoffs: BackendCombinedFaceoffResult
+    let fetchedAt: String
+}
+
+nonisolated struct BackendCombinedFaceoffResult: Codable, Sendable {
+    let source: String
+    let homeFOWon: Int
+    let awayFOWon: Int
+    let total: Int
+}
+
 nonisolated struct BackendFaceoffData: Codable, Sendable {
     let teams: [BackendFaceoffTeam]
     let players: [BackendFaceoffPlayer]
@@ -170,6 +185,30 @@ nonisolated class BackendScoreService: Sendable {
         let bTokens = Set(b.split(separator: " ").map(String.init).filter { $0.count > 2 })
         let shared = aTokens.intersection(bTokens)
         return shared.contains { $0.count >= 3 }
+    }
+
+    func fetchCombinedFaceoffStats(gameId: String, contestId: String?) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        guard isAvailable, !gameId.isEmpty else { return (0, 0, 0) }
+
+        var urlString = "\(baseURL)/faceoff-stats/\(gameId)"
+        if let contestId, !contestId.isEmpty {
+            urlString += "?contestId=\(contestId)"
+        }
+
+        guard let url = URL(string: urlString) else { return (0, 0, 0) }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(BackendCombinedFaceoffResponse.self, from: data) else {
+            return (0, 0, 0)
+        }
+
+        guard decoded.hasFaceoffData else { return (0, 0, 0) }
+        return (decoded.faceoffs.homeFOWon, decoded.faceoffs.awayFOWon, decoded.faceoffs.total)
     }
 
     func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {
