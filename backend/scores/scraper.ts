@@ -19,10 +19,12 @@ const scoreboardCache = new Map<string, CacheEntry<ScrapedGame[]>>();
 const boxscoreCache = new Map<string, CacheEntry<{ teams: FaceoffTeamData[]; players: FaceoffPlayerData[] }>>();
 const ncaaTeamStatsCache = new Map<string, CacheEntry<any>>();
 
-const SCOREBOARD_TTL = 30_000;
-const BOXSCORE_LIVE_TTL = 20_000;
+const SCOREBOARD_TTL = 20_000;
+const BOXSCORE_LIVE_TTL = 10_000;
 const BOXSCORE_FINAL_TTL = 300_000;
-const NCAA_STATS_TTL = 15_000;
+const NCAA_STATS_TTL = 10_000;
+const PBP_LIVE_TTL = 8_000;
+const PBP_FINAL_TTL = 120_000;
 
 function isCacheValid<T>(entry: CacheEntry<T> | undefined, ttl: number): entry is CacheEntry<T> {
   if (!entry) return false;
@@ -412,6 +414,37 @@ app.get("/faceoff-stats/:gameId", async (c) => {
     );
   }
 
+  fetchPromises.push(
+    (async () => {
+      try {
+        const pbpCacheKey = `pbp-${gameId}`;
+        const cachedPbp = ncaaTeamStatsCache.get(pbpCacheKey);
+        let pbpData: any;
+        if (isCacheValid(cachedPbp, PBP_LIVE_TTL)) {
+          pbpData = cachedPbp.data;
+        } else {
+          const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/play-by-play`, {
+            headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+          });
+          if (!res.ok) return;
+          pbpData = await res.json();
+          ncaaTeamStatsCache.set(pbpCacheKey, { data: pbpData, timestamp: Date.now() });
+        }
+        const foResult = countFaceoffsFromPBP(pbpData);
+        if (foResult.total > 0) {
+          results.push({
+            source: "ncaa-play-by-play",
+            homeFOWon: foResult.homeFOWon,
+            awayFOWon: foResult.awayFOWon,
+            total: foResult.total,
+            teams: [],
+            players: [],
+          });
+        }
+      } catch {}
+    })()
+  );
+
   await Promise.all(fetchPromises);
 
   const best = results.sort((a, b) => b.total - a.total)[0];
@@ -425,6 +458,40 @@ app.get("/faceoff-stats/:gameId", async (c) => {
     fetchedAt: new Date().toISOString(),
   });
 });
+
+function countFaceoffsFromPBP(pbpData: any): { homeFOWon: number; awayFOWon: number; total: number } {
+  const teams = pbpData?.teams || [];
+  const periods = pbpData?.periods || [];
+
+  let homeTeamId: string | undefined;
+  let awayTeamId: string | undefined;
+  for (const t of teams) {
+    if (t.isHome) homeTeamId = String(t.teamId);
+    else awayTeamId = String(t.teamId);
+  }
+
+  const teamWins: Record<string, number> = {};
+  let total = 0;
+
+  for (const period of periods) {
+    for (const stat of (period.playbyplayStats || [])) {
+      const statTeamId = stat.teamId != null ? String(stat.teamId) : undefined;
+      for (const play of (stat.plays || [])) {
+        const text = (play.playText || "").toLowerCase();
+        if (text.startsWith("faceoff") && text.includes("won by")) {
+          total++;
+          if (statTeamId) {
+            teamWins[statTeamId] = (teamWins[statTeamId] || 0) + 1;
+          }
+        }
+      }
+    }
+  }
+
+  const homeFO = homeTeamId ? (teamWins[homeTeamId] || 0) : 0;
+  const awayFO = awayTeamId ? (teamWins[awayTeamId] || 0) : 0;
+  return { homeFOWon: homeFO, awayFOWon: awayFO, total };
+}
 
 interface FaceoffTeamData {
   teamName: string;

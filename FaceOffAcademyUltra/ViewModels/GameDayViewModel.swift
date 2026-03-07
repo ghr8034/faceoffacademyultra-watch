@@ -12,6 +12,7 @@ class GameDayViewModel {
     var isLoading: Bool = false
     var isLoadingFaceoff: Bool = false
     var faceoffUnavailableReason: String?
+    var statsLastRefreshed: Date?
     var isLoadingRecent: Bool = false
     var errorMessage: String?
     var lastUpdated: Date?
@@ -96,14 +97,14 @@ class GameDayViewModel {
             while !Task.isCancelled {
                 let hasLive = matchups.contains(where: \.isLive)
                 let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
-                let interval: Duration = hasLive ? .seconds(10) : (hasGamesExpectingScores ? .seconds(20) : .seconds(45))
+                let interval: Duration = hasLive ? .seconds(8) : (hasGamesExpectingScores ? .seconds(15) : .seconds(45))
                 try? await Task.sleep(for: interval)
                 if !Task.isCancelled {
                     if isToday {
                         matchupCache.removeAll()
                         await loadMatchups()
-                        let hasMissingFOStats = matchups.contains { ($0.isLive || $0.isFinal) && $0.totalFaceoffs == 0 }
-                        if hasLive || hasMissingFOStats {
+                        let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
+                        if hasActiveOrMissing {
                             await refreshLiveFaceoffStats()
                         }
                         if let game = selectedGame {
@@ -213,7 +214,15 @@ class GameDayViewModel {
             var totalFO = 0
 
             var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
-            if let ncaaId, !ncaaId.isEmpty {
+
+            if let ncaaId, !ncaaId.isEmpty, backendService.isAvailable {
+                let combinedStats = await backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: game.backendContestId)
+                if combinedStats.total > 0 {
+                    foStats = combinedStats
+                }
+            }
+
+            if foStats.total == 0, let ncaaId, !ncaaId.isEmpty {
                 foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
             }
             if foStats.total == 0, let contestId = game.backendContestId, !contestId.isEmpty {
@@ -488,6 +497,7 @@ class GameDayViewModel {
             return results
         }
 
+        var didUpdate = false
         for (gameId, homeFO, awayFO, totalFO) in updated {
             guard let idx = matchups.firstIndex(where: { $0.id == gameId }) else { continue }
             let game = matchups[idx]
@@ -518,7 +528,11 @@ class GameDayViewModel {
                     ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
                     backendContestId: game.backendContestId
                 )
+                didUpdate = true
             }
+        }
+        if didUpdate {
+            statsLastRefreshed = Date()
         }
     }
 

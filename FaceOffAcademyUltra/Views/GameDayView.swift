@@ -213,6 +213,10 @@ struct GameDayView: View {
                     ProgressView()
                         .tint(FOATheme.gold)
                         .scaleEffect(0.7)
+                } else if let refreshed = viewModel.statsLastRefreshed, viewModel.selectedGame?.isLive == true {
+                    Text(refreshed, format: .dateTime.hour().minute().second())
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.3))
                 }
             }
 
