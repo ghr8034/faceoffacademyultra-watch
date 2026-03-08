@@ -27,7 +27,7 @@ struct MainTabView: View {
             }
 
             SwiftUI.Tab("Game Day", systemImage: "sportscourt.fill", value: Tab.gameDay) {
-                GameDayView()
+                GameDayView(pushService: pushService)
             }
 
             SwiftUI.Tab("Leaderboard", systemImage: "trophy.fill", value: Tab.leaderboard) {

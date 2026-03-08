@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GameDayView: View {
+    let pushService: PushNotificationService
     @State private var viewModel = GameDayViewModel()
     @State private var alertService = GameAlertService()
 
@@ -51,6 +52,16 @@ struct GameDayView: View {
                 viewModel.startAutoRefresh()
             }
             .onDisappear { viewModel.stopAutoRefresh() }
+            .alert("Notifications Disabled", isPresented: $alertService.showPermissionPrompt) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enable notifications in Settings to receive score updates for games you follow.")
+            }
         }
     }
 
@@ -176,7 +187,7 @@ struct GameDayView: View {
             .buttonStyle(.plain)
             .overlay(alignment: .topTrailing) {
                 GameAlertButton(isFollowing: alertService.isFollowing(game.id)) {
-                    alertService.toggleFollow(for: game)
+                    alertService.toggleFollow(for: game, pushService: pushService)
                 }
                 .padding(8)
             }
@@ -204,25 +215,41 @@ struct GameDayView: View {
             MatchupCard(game: game, expanded: true, isFollowing: alertService.isFollowing(game.id))
                 .overlay(alignment: .topTrailing) {
                     GameAlertButton(isFollowing: alertService.isFollowing(game.id)) {
-                        alertService.toggleFollow(for: game)
+                        alertService.toggleFollow(for: game, pushService: pushService)
                     }
                     .padding(8)
                 }
 
-            if alertService.isFollowing(game.id) && game.isLive {
-                HStack(spacing: 6) {
-                    Image(systemName: "bell.fill")
-                        .font(.caption2)
-                        .foregroundStyle(FOATheme.gold)
-                    Text("Alerts on: Quarter ends & goals in final 5 min")
+            if alertService.isFollowing(game.id) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bell.fill")
+                            .font(.caption2)
+                            .foregroundStyle(FOATheme.gold)
+                        Text("Game Alerts Active")
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(FOATheme.gold)
+                    }
+                    HStack(spacing: 12) {
+                        Label("Quarter scores", systemImage: "clock.fill")
+                        Label("Goals in final 5 min", systemImage: "target")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.5))
+                    Label("Final score", systemImage: "flag.checkered")
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.5))
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(FOATheme.gold.opacity(0.1))
-                .clipShape(.rect(cornerRadius: 8))
+                .background(FOATheme.gold.opacity(0.08))
+                .clipShape(.rect(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(FOATheme.gold.opacity(0.2), lineWidth: 0.5)
+                )
             }
 
             teamStatsSection

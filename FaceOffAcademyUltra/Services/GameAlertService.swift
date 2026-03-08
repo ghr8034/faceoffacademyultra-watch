@@ -5,11 +5,22 @@ import UserNotifications
 @MainActor
 class GameAlertService {
     var followedGameIDs: Set<String> = []
+    var showPermissionPrompt: Bool = false
 
     private var lastKnownScores: [String: (home: Int, away: Int)] = [:]
     private var lastKnownPeriods: [String: String] = [:]
     private var notifiedQuarterEnds: [String: Set<String>] = [:]
     private let storageKey = "followedGameIDs"
+
+    private let baseURL: String = {
+        if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
+            return url
+        }
+        if let url = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String, !url.isEmpty {
+            return url
+        }
+        return ""
+    }()
 
     init() {
         if let saved = UserDefaults.standard.array(forKey: storageKey) as? [String] {
@@ -21,20 +32,86 @@ class GameAlertService {
         followedGameIDs.contains(gameID)
     }
 
-    func toggleFollow(for game: GameMatchup) {
+    func toggleFollow(for game: GameMatchup, pushService: PushNotificationService?) {
         if followedGameIDs.contains(game.id) {
             followedGameIDs.remove(game.id)
             lastKnownScores.removeValue(forKey: game.id)
             lastKnownPeriods.removeValue(forKey: game.id)
             notifiedQuarterEnds.removeValue(forKey: game.id)
+            Task { await unsubscribeFromBackend(gameId: game.id, pushService: pushService) }
         } else {
             followedGameIDs.insert(game.id)
             let homeScore = Int(game.homeScore) ?? 0
             let awayScore = Int(game.awayScore) ?? 0
             lastKnownScores[game.id] = (homeScore, awayScore)
             lastKnownPeriods[game.id] = game.currentPeriod
+            Task { await ensurePermissionsAndSubscribe(game: game, pushService: pushService) }
         }
         persist()
+    }
+
+    private func ensurePermissionsAndSubscribe(game: GameMatchup, pushService: PushNotificationService?) async {
+        guard let pushService else { return }
+
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        if settings.authorizationStatus == .notDetermined {
+            await pushService.requestPermission()
+            for _ in 0..<10 {
+                if !pushService.deviceToken.isEmpty { break }
+                try? await Task.sleep(for: .seconds(0.3))
+            }
+        } else if settings.authorizationStatus == .denied {
+            showPermissionPrompt = true
+            return
+        }
+
+        await subscribeToBackend(game: game, pushService: pushService)
+    }
+
+    private func subscribeToBackend(game: GameMatchup, pushService: PushNotificationService?) async {
+        guard let pushService, !pushService.deviceToken.isEmpty else { return }
+        guard !baseURL.isEmpty else { return }
+
+        let url = URL(string: "\(baseURL)/api/trpc/gameAlerts.subscribeToGame")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let payload: [String: Any] = [
+            "json": [
+                "deviceToken": pushService.deviceToken,
+                "gameId": game.id,
+                "homeTeam": game.homeTeam,
+                "awayTeam": game.awayTeam
+            ]
+        ]
+
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (_, _) = try await URLSession.shared.data(for: request)
+        } catch {}
+    }
+
+    private func unsubscribeFromBackend(gameId: String, pushService: PushNotificationService?) async {
+        guard let pushService, !pushService.deviceToken.isEmpty else { return }
+        guard !baseURL.isEmpty else { return }
+
+        let url = URL(string: "\(baseURL)/api/trpc/gameAlerts.unsubscribeFromGame")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let payload: [String: Any] = [
+            "json": [
+                "deviceToken": pushService.deviceToken,
+                "gameId": gameId
+            ]
+        ]
+
+        do {
+            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+            let (_, _) = try await URLSession.shared.data(for: request)
+        } catch {}
     }
 
     func cleanupFinishedGames(_ games: [GameMatchup]) {
