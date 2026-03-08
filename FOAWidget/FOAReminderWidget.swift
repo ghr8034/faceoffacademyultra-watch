@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Foundation
 
 nonisolated struct FOAReminderEntry: TimelineEntry {
     let date: Date

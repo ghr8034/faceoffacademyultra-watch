@@ -825,7 +825,9 @@ class GameDayViewModel {
                         totalFaceoffs: foStats.total,
                         ncaaGameID: game.ncaaGameID,
                         ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
-                        backendContestId: game.backendContestId
+                        backendContestId: game.backendContestId,
+                        homeLinescores: game.homeLinescores,
+                        awayLinescores: game.awayLinescores
                     )
                 }
             }

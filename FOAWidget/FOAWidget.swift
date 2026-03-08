@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Foundation
 
 nonisolated struct FOAStatsEntry: TimelineEntry {
     let date: Date

@@ -690,8 +690,6 @@ struct GameDayView: View {
         }
     }
 
-    private var isExpanded: (String) -> Bool = { _ in true }
-
     private func teamPlayerSection(_ team: TeamBoxscoreDisplay) -> some View {
         let expanded = !collapsedTeamBoxscores.contains(team.id)
         return VStack(spacing: 0) {
