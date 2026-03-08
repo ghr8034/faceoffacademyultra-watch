@@ -380,8 +380,9 @@ class GameDayViewModel {
             var rawIsHome = info?.isHome ?? false
             if flipped { rawIsHome = !rawIsHome }
 
-            let players = (tb.playerStats ?? []).map { p in
-                PlayerBoxscoreDisplay(
+            let players = (tb.playerStats ?? []).compactMap { p -> PlayerBoxscoreDisplay? in
+                guard p.goalie == nil else { return nil }
+                return PlayerBoxscoreDisplay(
                     id: "\(tb.teamId)-\(p.number)",
                     firstName: p.firstName,
                     lastName: p.lastName,
@@ -390,6 +391,8 @@ class GameDayViewModel {
                     isStarter: p.starter,
                     goals: Int(p.goals) ?? 0,
                     assists: Int(p.assists) ?? 0,
+                    shots: Int(p.shots) ?? 0,
+                    shotsOnGoal: Int(p.shotsOnGoal) ?? 0,
                     groundBalls: Int(p.groundBalls) ?? 0,
                     turnovers: Int(p.turnovers) ?? 0,
                     causedTurnovers: Int(p.causedTurnovers) ?? 0
@@ -400,12 +403,43 @@ class GameDayViewModel {
                 return lhs.groundBalls > rhs.groundBalls
             }
 
+            let goalies = (tb.playerStats ?? []).compactMap { p -> GoalieBoxscoreDisplay? in
+                guard let g = p.goalie else { return nil }
+                let sv = Int(g.saves) ?? 0
+                let ga = Int(g.goalsAllowed) ?? 0
+                guard sv > 0 || ga > 0 else { return nil }
+                return GoalieBoxscoreDisplay(
+                    id: "gk-\(tb.teamId)-\(p.number)",
+                    firstName: p.firstName,
+                    lastName: p.lastName,
+                    number: p.number,
+                    saves: sv,
+                    goalsAllowed: ga
+                )
+            }
+
+            let ts = tb.teamStats
+            let teamLevel = TeamLevelStats(
+                goals: nil,
+                shots: ts.flatMap { Int($0.shots ?? "") },
+                shotsOnGoal: ts.flatMap { Int($0.shotsOnGoal ?? "") },
+                groundBalls: ts.flatMap { Int($0.groundBalls ?? "") },
+                turnovers: ts.flatMap { Int($0.turnovers ?? "") },
+                saves: ts.flatMap { Int($0.goalie?.saves ?? "") },
+                faceoffsWon: ts.flatMap { Int($0.faceoffsWon ?? "") },
+                faceoffsLost: ts.flatMap { Int($0.faceoffsLost ?? "") },
+                clears: ts.flatMap { Int($0.clears ?? "") },
+                clearAttempts: ts.flatMap { Int($0.clearAttempts ?? "") }
+            )
+
             displays.append(TeamBoxscoreDisplay(
                 id: String(tb.teamId),
                 teamName: teamName,
                 teamColor: teamColor,
                 isHome: rawIsHome,
-                players: players
+                players: players,
+                goalies: goalies,
+                teamLevelStats: teamLevel
             ))
         }
 
@@ -711,7 +745,9 @@ class GameDayViewModel {
             totalFaceoffs: max(ncaa.totalFaceoffs, espn.totalFaceoffs),
             ncaaGameID: ncaa.id,
             ncaaHomeIsESPNHome: !flipped,
-            backendContestId: ncaa.backendContestId ?? espn.backendContestId
+            backendContestId: ncaa.backendContestId ?? espn.backendContestId,
+            homeLinescores: flipped ? ncaa.awayLinescores ?? espn.awayLinescores : ncaa.homeLinescores ?? espn.homeLinescores,
+            awayLinescores: flipped ? ncaa.homeLinescores ?? espn.homeLinescores : ncaa.awayLinescores ?? espn.awayLinescores
         )
     }
 
@@ -978,7 +1014,9 @@ class GameDayViewModel {
                         totalFaceoffs: max(existing.totalFaceoffs, backendGame.totalFaceoffs),
                         ncaaGameID: existing.ncaaGameID,
                         ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
-                        backendContestId: existing.backendContestId ?? backendGame.backendContestId
+                        backendContestId: existing.backendContestId ?? backendGame.backendContestId,
+                        homeLinescores: existing.homeLinescores ?? backendGame.homeLinescores,
+                        awayLinescores: existing.awayLinescores ?? backendGame.awayLinescores
                     )
                 } else if existing.backendContestId == nil, let bci = backendGame.backendContestId {
                     result[idx] = GameMatchup(
@@ -1005,7 +1043,9 @@ class GameDayViewModel {
                         totalFaceoffs: existing.totalFaceoffs,
                         ncaaGameID: existing.ncaaGameID,
                         ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
-                        backendContestId: bci
+                        backendContestId: bci,
+                        homeLinescores: existing.homeLinescores ?? backendGame.homeLinescores,
+                        awayLinescores: existing.awayLinescores ?? backendGame.awayLinescores
                     )
                 }
             } else {

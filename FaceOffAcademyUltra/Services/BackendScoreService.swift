@@ -123,7 +123,9 @@ nonisolated class BackendScoreService: Sendable {
                 totalFaceoffs: 0,
                 ncaaGameID: nil,
                 ncaaHomeIsESPNHome: nil,
-                backendContestId: game.contestId.isEmpty ? nil : game.contestId
+                backendContestId: game.contestId.isEmpty ? nil : game.contestId,
+                homeLinescores: game.homeLinescores.isEmpty ? nil : game.homeLinescores,
+                awayLinescores: game.awayLinescores.isEmpty ? nil : game.awayLinescores
             )
         }
     }

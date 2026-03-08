@@ -58,7 +58,7 @@ nonisolated struct ContestDetail: Codable, Sendable {
     let finalMessage: String?
     let statusCodeDisplay: String?
     let teams: [ContestTeam]?
-    let linescores: [LineScore]?
+    let linescores: [NCAAlinescore]?
 
     var normalizedGameState: String {
         let raw = (statusCodeDisplay ?? gameState ?? "pre").lowercased()
@@ -88,6 +88,12 @@ nonisolated struct LineScore: Codable, Sendable {
     let periods: [String]?
 }
 
+nonisolated struct NCAAlinescore: Codable, Sendable {
+    let period: String?
+    let home: String?
+    let visit: String?
+}
+
 nonisolated struct BoxscoreResponse: Codable, Sendable {
     let status: String?
     let period: String?
@@ -112,10 +118,36 @@ nonisolated struct TeamStatsBoxscore: Codable, Sendable {
     let teamStats: TeamLacrosseStats?
 }
 
-nonisolated struct TeamLacrosseStats: Codable, Sendable {
+nonisolated struct TeamLacrosseStats: Sendable {
+    let shots: String?
+    let shotsOnGoal: String?
     let faceoffsWon: String?
     let faceoffsLost: String?
     let groundBalls: String?
+    let turnovers: String?
+    let clears: String?
+    let clearAttempts: String?
+    let goalie: LacrosseGoalieStats?
+}
+
+extension TeamLacrosseStats: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        shots = try? container.decode(String.self, forKey: .shots)
+        shotsOnGoal = try? container.decode(String.self, forKey: .shotsOnGoal)
+        faceoffsWon = try? container.decode(String.self, forKey: .faceoffsWon)
+        faceoffsLost = try? container.decode(String.self, forKey: .faceoffsLost)
+        groundBalls = try? container.decode(String.self, forKey: .groundBalls)
+        turnovers = try? container.decode(String.self, forKey: .turnovers)
+        clears = try? container.decode(String.self, forKey: .clears)
+        clearAttempts = try? container.decode(String.self, forKey: .clearAttempts)
+        goalie = try? container.decode(LacrosseGoalieStats.self, forKey: .goalie)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case shots, shotsOnGoal, faceoffsWon, faceoffsLost, groundBalls
+        case turnovers, clears, clearAttempts, goalie
+    }
 }
 
 nonisolated struct PlayByPlayResponse: Codable, Sendable {
@@ -176,22 +208,73 @@ nonisolated struct BoxscoreDetails: Codable, Sendable {
     let teamStats: BoxscoreTeamStats?
 }
 
+nonisolated struct LacrosseGoalieStats: Sendable {
+    let saves: String?
+    let goalsAllowed: String?
+    let minutesPlayed: String?
+}
+
+extension LacrosseGoalieStats: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        saves = try? container.decode(String.self, forKey: .saves)
+        goalsAllowed = try? container.decode(String.self, forKey: .goalsAllowed)
+        minutesPlayed = try? container.decode(String.self, forKey: .minutesPlayed)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case saves, goalsAllowed, minutesPlayed
+    }
+}
+
 nonisolated struct BoxscoreTeamStats: Sendable {
+    let shots: String?
+    let shotsOnGoal: String?
     let faceoffsWon: String?
     let faceoffsLost: String?
     let groundBalls: String?
+    let turnovers: String?
+    let clears: String?
+    let clearAttempts: String?
+    let goalie: LacrosseGoalieStats?
 }
 
 extension BoxscoreTeamStats: Codable {
     nonisolated init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        shots = try? container.decode(String.self, forKey: .shots)
+        shotsOnGoal = try? container.decode(String.self, forKey: .shotsOnGoal)
         faceoffsWon = try? container.decode(String.self, forKey: .faceoffsWon)
         faceoffsLost = try? container.decode(String.self, forKey: .faceoffsLost)
         groundBalls = try? container.decode(String.self, forKey: .groundBalls)
+        turnovers = try? container.decode(String.self, forKey: .turnovers)
+        clears = try? container.decode(String.self, forKey: .clears)
+        clearAttempts = try? container.decode(String.self, forKey: .clearAttempts)
+        goalie = try? container.decode(LacrosseGoalieStats.self, forKey: .goalie)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case faceoffsWon, faceoffsLost, groundBalls
+        case shots, shotsOnGoal, faceoffsWon, faceoffsLost, groundBalls
+        case turnovers, clears, clearAttempts, goalie
+    }
+}
+
+nonisolated struct PlayerGoalieStats: Sendable {
+    let saves: String
+    let goalsAllowed: String
+    let minutesPlayed: String
+}
+
+extension PlayerGoalieStats: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        saves = (try? container.decode(String.self, forKey: .saves)) ?? "0"
+        goalsAllowed = (try? container.decode(String.self, forKey: .goalsAllowed)) ?? "0"
+        minutesPlayed = (try? container.decode(String.self, forKey: .minutesPlayed)) ?? "0"
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case saves, goalsAllowed, minutesPlayed
     }
 }
 
@@ -205,8 +288,11 @@ nonisolated struct PlayerStatsLacrosse: Sendable {
     let drawControls: String
     let goals: String
     let assists: String
+    let shots: String
+    let shotsOnGoal: String
     let turnovers: String
     let causedTurnovers: String
+    let goalie: PlayerGoalieStats?
 }
 
 extension PlayerStatsLacrosse: Codable {
@@ -220,8 +306,11 @@ extension PlayerStatsLacrosse: Codable {
         drawControls = (try? container.decode(String.self, forKey: .drawControls)) ?? "0"
         goals = (try? container.decode(String.self, forKey: .goals)) ?? "0"
         assists = (try? container.decode(String.self, forKey: .assists)) ?? "0"
+        shots = (try? container.decode(String.self, forKey: .shots)) ?? "0"
+        shotsOnGoal = (try? container.decode(String.self, forKey: .shotsOnGoal)) ?? "0"
         turnovers = (try? container.decode(String.self, forKey: .turnovers)) ?? "0"
         causedTurnovers = (try? container.decode(String.self, forKey: .causedTurnovers)) ?? "0"
+        goalie = try? container.decode(PlayerGoalieStats.self, forKey: .goalie)
         if let intNum = try? container.decode(Int.self, forKey: .number) {
             number = intNum
         } else if let strNum = try? container.decode(String.self, forKey: .number), let parsed = Int(strNum) {
@@ -233,7 +322,8 @@ extension PlayerStatsLacrosse: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case firstName, lastName, position, number, starter
-        case groundBalls, drawControls, goals, assists, turnovers, causedTurnovers
+        case groundBalls, drawControls, goals, assists, shots, shotsOnGoal
+        case turnovers, causedTurnovers, goalie
     }
 }
 
@@ -262,6 +352,8 @@ struct GameMatchup: Identifiable, Sendable {
     var ncaaGameID: String?
     var ncaaHomeIsESPNHome: Bool?
     var backendContestId: String?
+    var homeLinescores: [String]?
+    var awayLinescores: [String]?
 
     var homeFOPercent: String {
         guard totalFaceoffs > 0 else { return "" }
