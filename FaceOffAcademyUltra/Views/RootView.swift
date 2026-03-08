@@ -10,7 +10,7 @@ struct RootView: View {
     @State private var wasAuthenticated: Bool = false
     @State private var hasSeenPushOptIn: Bool = UserDefaults.standard.bool(forKey: "hasSeenPushOptIn")
 
-    private let devBypassLogin: Bool = true
+    private let devBypassLogin: Bool = false
 
     var body: some View {
         Group {
