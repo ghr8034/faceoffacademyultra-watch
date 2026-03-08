@@ -5,7 +5,17 @@ struct AdminDashboardView: View {
     let pushService: PushNotificationService
     let inAppMessageService: InAppMessageService
     @State private var selectedTab: AdminTab = .leaderboard
+    @State private var filterLevel: String = "All"
     @Environment(\.dismiss) private var dismiss
+
+    private let levelFilters = ["All", "Youth", "High School", "College"]
+
+    private var filteredLeaderboard: [LeaderboardEntry] {
+        if filterLevel == "All" {
+            return supabaseService.leaderboard
+        }
+        return supabaseService.leaderboard.filter { $0.playerLevel == filterLevel }
+    }
 
     var body: some View {
         NavigationStack {
@@ -76,23 +86,25 @@ struct AdminDashboardView: View {
     private var adminLeaderboardSection: some View {
         ScrollView {
             VStack(spacing: 16) {
+                levelFilterBar
                 statsOverview
 
                 if supabaseService.isLoading {
                     ProgressView().tint(FOATheme.gold).padding(.top, 40)
                 } else {
+                    let entries = filteredLeaderboard
                     VStack(spacing: 4) {
                         HStack {
                             Text("Top Players")
                                 .font(.headline)
                                 .foregroundStyle(.white)
                             Spacer()
-                            Text("\(supabaseService.leaderboard.count) players")
+                            Text("\(entries.count) players")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
 
-                        ForEach(Array(supabaseService.leaderboard.prefix(20).enumerated()), id: \.element.id) { index, entry in
+                        ForEach(Array(entries.prefix(20).enumerated()), id: \.element.id) { index, entry in
                             adminPlayerRow(entry: entry, rank: index + 1)
                         }
                     }
@@ -102,17 +114,43 @@ struct AdminDashboardView: View {
         }
     }
 
-    private var statsOverview: some View {
-        let totalPlayers = supabaseService.leaderboard.count
-        let totalReps = supabaseService.leaderboard.reduce(0) { $0 + $1.totalReps }
-        let totalSessions = supabaseService.leaderboard.reduce(0) { $0 + $1.totalSessions }
-        let uniqueStates = Set(supabaseService.leaderboard.map(\.state)).count
+    private var levelFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(levelFilters, id: \.self) { level in
+                    Button {
+                        withAnimation(.spring(duration: 0.3)) { filterLevel = level }
+                    } label: {
+                        Text(level)
+                            .font(.caption.bold())
+                            .foregroundStyle(filterLevel == level ? .black : .white.opacity(0.7))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(filterLevel == level ? FOATheme.gold : FOATheme.cardBackground)
+                            .clipShape(.capsule)
+                    }
+                }
+            }
+        }
+        .contentMargins(.horizontal, 0)
+    }
 
-        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            adminStatCard(value: "\(totalPlayers)", label: "Players", icon: "person.2.fill", color: .blue)
-            adminStatCard(value: "\(totalReps)", label: "Total Reps", icon: "repeat", color: FOATheme.gold)
-            adminStatCard(value: "\(totalSessions)", label: "Sessions", icon: "calendar", color: .green)
-            adminStatCard(value: "\(uniqueStates)", label: "States", icon: "map.fill", color: .purple)
+    private var statsOverview: some View {
+        let entries = filteredLeaderboard
+        let totalPlayers = entries.count
+        let totalReps = entries.reduce(0) { $0 + $1.totalReps }
+        let totalSessions = entries.reduce(0) { $0 + $1.totalSessions }
+        let youthCount = supabaseService.leaderboard.filter { $0.playerLevel == "Youth" }.count
+        let hsCount = supabaseService.leaderboard.filter { $0.playerLevel == "High School" }.count
+        let collegeCount = supabaseService.leaderboard.filter { $0.playerLevel == "College" }.count
+
+        return VStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                adminStatCard(value: "\(totalPlayers)", label: "Players", icon: "person.2.fill", color: .blue)
+                adminStatCard(value: "\(totalReps)", label: "Total Reps", icon: "repeat", color: FOATheme.gold)
+                adminStatCard(value: "\(totalSessions)", label: "Sessions", icon: "calendar", color: .green)
+                adminStatCard(value: "\(youthCount)/\(hsCount)/\(collegeCount)", label: "Youth/HS/College", icon: "person.3.fill", color: .purple)
+            }
         }
     }
 
@@ -147,7 +185,16 @@ struct AdminDashboardView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    if !entry.playerLevel.isEmpty {
+                        Text(entry.playerLevel)
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(adminLevelColor(entry.playerLevel))
+                            .clipShape(.rect(cornerRadius: 4))
+                    }
                     if !entry.state.isEmpty {
                         Label(entry.state, systemImage: "mappin")
                             .font(.caption2)
@@ -335,6 +382,15 @@ struct AdminDashboardView: View {
         case .goals: return "\(entry.goals)"
         case .assists: return "\(entry.assists)"
         case .points: return "\(entry.goals + entry.assists)"
+        }
+    }
+
+    private func adminLevelColor(_ level: String) -> Color {
+        switch level {
+        case "Youth": return .green
+        case "High School": return .orange
+        case "College": return .blue
+        default: return .secondary
         }
     }
 

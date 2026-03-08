@@ -5,9 +5,11 @@ struct RecruitingAdminView: View {
     @State private var searchText: String = ""
     @State private var filterPosition: String = "All"
     @State private var filterState: String = "All"
+    @State private var filterLevel: String = "All"
     @State private var selectedPlayer: ProfilePayload? = nil
 
     private let positions = ["All", "FOGO", "Midfield", "Attack", "Defense", "Goalie"]
+    private let levels = ["All", "Youth", "High School", "College"]
 
     private var filteredProfiles: [ProfilePayload] {
         supabaseService.playerProfiles.filter { profile in
@@ -15,7 +17,8 @@ struct RecruitingAdminView: View {
                 profile.name.localizedStandardContains(searchText)
             let matchesPosition = filterPosition == "All" || (profile.position ?? "") == filterPosition
             let matchesState = filterState == "All" || (profile.state ?? "") == filterState
-            return matchesSearch && matchesPosition && matchesState
+            let matchesLevel = filterLevel == "All" || (profile.playerLevel ?? "") == filterLevel
+            return matchesSearch && matchesPosition && matchesState && matchesLevel
         }
     }
 
@@ -58,6 +61,7 @@ struct RecruitingAdminView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    filterChip(title: "Level", selection: $filterLevel, options: levels)
                     filterChip(title: "Position", selection: $filterPosition, options: positions)
                     filterChip(title: "State", selection: $filterState, options: availableStates)
                 }
@@ -165,8 +169,13 @@ struct RecruitingAdminView: View {
                         .lineLimit(1)
 
                     HStack(spacing: 6) {
+                        if let level = player.playerLevel, !level.isEmpty {
+                            Text(level)
+                                .font(.caption2.bold())
+                                .foregroundStyle(levelColor(level))
+                        }
                         if let position = player.position, !position.isEmpty {
-                            Text(position)
+                            Text("• \(position)")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -190,6 +199,15 @@ struct RecruitingAdminView: View {
         .padding(12)
         .background(FOATheme.cardBackground)
         .clipShape(.rect(cornerRadius: 10))
+    }
+
+    private func levelColor(_ level: String) -> Color {
+        switch level {
+        case "Youth": return .green
+        case "High School": return .orange
+        case "College": return .blue
+        default: return .secondary
+        }
     }
 
     private func playerInitials(_ player: ProfilePayload) -> String {
@@ -243,14 +261,25 @@ struct PlayerDetailSheet: View {
                 .font(.title2.bold())
                 .foregroundStyle(.white)
 
-            if let position = player.position, !position.isEmpty {
-                Text(position)
-                    .font(.caption.bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(FOATheme.gold.opacity(0.3))
-                    .clipShape(.rect(cornerRadius: 6))
+            HStack(spacing: 8) {
+                if let level = player.playerLevel, !level.isEmpty {
+                    Text(level)
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(levelColorForDetail(level).opacity(0.3))
+                        .clipShape(.rect(cornerRadius: 6))
+                }
+                if let position = player.position, !position.isEmpty {
+                    Text(position)
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(FOATheme.gold.opacity(0.3))
+                        .clipShape(.rect(cornerRadius: 6))
+                }
             }
         }
     }
@@ -268,6 +297,9 @@ struct PlayerDetailSheet: View {
                 }
                 if let phone = player.phone, !phone.isEmpty {
                     infoRow(icon: "phone.fill", label: "Phone", value: phone)
+                }
+                if let level = player.playerLevel, !level.isEmpty {
+                    infoRow(icon: "figure.run", label: "Player Level", value: level)
                 }
                 if let position = player.position, !position.isEmpty {
                     infoRow(icon: "figure.lacrosse", label: "Position", value: position)
@@ -293,6 +325,15 @@ struct PlayerDetailSheet: View {
                     .foregroundStyle(.white)
             }
             Spacer()
+        }
+    }
+
+    private func levelColorForDetail(_ level: String) -> Color {
+        switch level {
+        case "Youth": return .green
+        case "High School": return .orange
+        case "College": return .blue
+        default: return .secondary
         }
     }
 

@@ -5,6 +5,7 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
     let userEmail: String
     let userName: String
     let state: String
+    let playerLevel: String
     let totalReps: Int
     let totalMinutes: Double
     let totalSessions: Int
@@ -28,6 +29,7 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
         case userEmail = "user_email"
         case userName = "user_name"
         case state
+        case playerLevel = "player_level"
         case totalReps = "total_reps"
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
@@ -48,6 +50,7 @@ nonisolated struct LeaderboardEntry: Codable, Identifiable, Sendable {
         userEmail = try container.decode(String.self, forKey: .userEmail)
         userName = try container.decode(String.self, forKey: .userName)
         state = try container.decode(String.self, forKey: .state)
+        playerLevel = try container.decodeIfPresent(String.self, forKey: .playerLevel) ?? ""
         totalReps = try container.decode(Int.self, forKey: .totalReps)
         totalMinutes = try container.decode(Double.self, forKey: .totalMinutes)
         totalSessions = try container.decode(Int.self, forKey: .totalSessions)

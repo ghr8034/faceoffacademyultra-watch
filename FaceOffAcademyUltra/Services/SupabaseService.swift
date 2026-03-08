@@ -11,7 +11,7 @@ class SupabaseService {
     var errorMessage: String?
 
     @discardableResult
-    func syncSession(_ session: DrillSession, email: String, userName: String, state: String, highlightLinks: [String] = ["", "", ""]) async -> Bool {
+    func syncSession(_ session: DrillSession, email: String, userName: String, state: String, playerLevel: String = "", highlightLinks: [String] = ["", "", ""]) async -> Bool {
         do {
             let payload = SessionPayload(
                 userEmail: email,
@@ -25,7 +25,7 @@ class SupabaseService {
                 .from("drill_sessions")
                 .insert(payload)
                 .execute()
-            await upsertLeaderboard(email: email, userName: userName, state: state, session: session, highlightLinks: highlightLinks)
+            await upsertLeaderboard(email: email, userName: userName, state: state, playerLevel: playerLevel, session: session, highlightLinks: highlightLinks)
             return true
         } catch {
             errorMessage = "Sync failed: \(error.localizedDescription)"
@@ -33,7 +33,7 @@ class SupabaseService {
         }
     }
 
-    private func upsertLeaderboard(email: String, userName: String, state: String, session: DrillSession, highlightLinks: [String] = ["", "", ""]) async {
+    private func upsertLeaderboard(email: String, userName: String, state: String, playerLevel: String = "", session: DrillSession, highlightLinks: [String] = ["", "", ""]) async {
         do {
             let existing: [LeaderboardEntry] = try await supabase
                 .from("leaderboard")
@@ -47,6 +47,7 @@ class SupabaseService {
                 let updated = LeaderboardUpdate(
                     userName: userName,
                     state: state,
+                    playerLevel: playerLevel,
                     totalReps: entry.totalReps + session.completedReps,
                     totalMinutes: entry.totalMinutes + (session.durationSeconds / 60.0),
                     totalSessions: entry.totalSessions + 1,
@@ -71,6 +72,7 @@ class SupabaseService {
                     userEmail: email,
                     userName: userName,
                     state: state,
+                    playerLevel: playerLevel,
                     totalReps: session.completedReps,
                     totalMinutes: session.durationSeconds / 60.0,
                     totalSessions: 1,
@@ -94,7 +96,7 @@ class SupabaseService {
         }
     }
 
-    func syncGameStats(email: String, userName: String, state: String, game: GameLog, highlightLinks: [String] = ["", "", ""]) async {
+    func syncGameStats(email: String, userName: String, state: String, playerLevel: String = "", game: GameLog, highlightLinks: [String] = ["", "", ""]) async {
         do {
             let existing: [LeaderboardEntry] = try await supabase
                 .from("leaderboard")
@@ -108,6 +110,7 @@ class SupabaseService {
                 let updated = LeaderboardUpdate(
                     userName: userName,
                     state: state,
+                    playerLevel: playerLevel,
                     totalReps: entry.totalReps,
                     totalMinutes: entry.totalMinutes,
                     totalSessions: entry.totalSessions,
@@ -132,6 +135,7 @@ class SupabaseService {
                     userEmail: email,
                     userName: userName,
                     state: state,
+                    playerLevel: playerLevel,
                     totalReps: 0,
                     totalMinutes: 0,
                     totalSessions: 0,
@@ -249,6 +253,7 @@ class SupabaseService {
             state: profile.state,
             phone: profile.cellPhone,
             position: profile.position,
+            playerLevel: profile.playerLevel,
             pushConsent: false,
             highSchool: profile.highSchool,
             clubTeam: profile.clubTeam,
@@ -326,6 +331,7 @@ nonisolated struct SessionPayload: Encodable, Sendable {
 nonisolated struct LeaderboardUpdate: Encodable, Sendable {
     let userName: String
     let state: String
+    let playerLevel: String
     let totalReps: Int
     let totalMinutes: Double
     let totalSessions: Int
@@ -342,6 +348,7 @@ nonisolated struct LeaderboardUpdate: Encodable, Sendable {
     nonisolated enum CodingKeys: String, CodingKey {
         case userName = "user_name"
         case state
+        case playerLevel = "player_level"
         case totalReps = "total_reps"
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
@@ -361,6 +368,7 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
     let userEmail: String
     let userName: String
     let state: String
+    let playerLevel: String
     let totalReps: Int
     let totalMinutes: Double
     let totalSessions: Int
@@ -378,6 +386,7 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
         case userEmail = "user_email"
         case userName = "user_name"
         case state
+        case playerLevel = "player_level"
         case totalReps = "total_reps"
         case totalMinutes = "total_minutes"
         case totalSessions = "total_sessions"
@@ -400,6 +409,7 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
     let state: String?
     let phone: String?
     let position: String?
+    let playerLevel: String?
     let pushConsent: Bool?
     let createdAt: String?
     let highSchool: String?
@@ -418,6 +428,7 @@ nonisolated struct ProfilePayload: Codable, Identifiable, Sendable {
         case state
         case phone
         case position
+        case playerLevel = "player_level"
         case pushConsent = "push_consent"
         case createdAt = "created_at"
         case highSchool = "high_school"
@@ -438,6 +449,7 @@ nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
     let state: String
     let phone: String
     let position: String
+    let playerLevel: String
     let pushConsent: Bool
     let highSchool: String
     let clubTeam: String
@@ -455,6 +467,7 @@ nonisolated struct ProfileUpsertPayload: Encodable, Sendable {
         case state
         case phone
         case position
+        case playerLevel = "player_level"
         case pushConsent = "push_consent"
         case highSchool = "high_school"
         case clubTeam = "club_team"

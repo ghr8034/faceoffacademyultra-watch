@@ -15,6 +15,7 @@ struct ProfileView: View {
     @State private var clubTeam: String = ""
     @State private var graduationYear: String = ""
     @State private var position: String = "FOGO"
+    @State private var playerLevel: String = ""
     @State private var foaCoach: String = ""
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", ""]
@@ -28,6 +29,7 @@ struct ProfileView: View {
     @State private var notificationsEnabled: Bool = false
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
+    private let playerLevels = PlayerLevel.allCases.map { $0.rawValue }
 
     private let foaCoaches = [
         "Brandon Neff", "Brendan Fowler", "Chris Eck",
@@ -119,6 +121,7 @@ struct ProfileView: View {
                 clubTeam = profile.clubTeam
                 graduationYear = profile.graduationYear
                 position = profile.position.isEmpty ? "FOGO" : profile.position
+                playerLevel = profile.playerLevel
                 foaCoach = profile.foaCoach
                 contactEmail = profile.contactEmail
                 highlightLinks = profile.highlightLinks
@@ -243,6 +246,13 @@ struct ProfileView: View {
                 profileField(icon: "building.columns.fill", placeholder: "High School", text: $highSchool)
 
                 profileField(icon: "shield.fill", placeholder: "Club Team", text: $clubTeam)
+
+                pickerField(icon: "figure.run", title: "Player Level", selection: $playerLevel) {
+                    Text("Select Level").tag("")
+                    ForEach(playerLevels, id: \.self) { level in
+                        Text(level).tag(level)
+                    }
+                }
 
                 pickerField(icon: "graduationcap.fill", title: "Graduation Year", selection: $graduationYear) {
                     Text("Select Year").tag("")
@@ -462,6 +472,7 @@ struct ProfileView: View {
         profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
         profile.graduationYear = graduationYear
         profile.position = position
+        profile.playerLevel = playerLevel
         profile.foaCoach = foaCoach
         profile.contactEmail = contactEmail.trimmingCharacters(in: .whitespaces)
         profile.highlightLinks = highlightLinks

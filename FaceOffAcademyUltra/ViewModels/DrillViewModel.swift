@@ -152,6 +152,7 @@ class DrillViewModel {
                 email: authService.currentUserEmail,
                 userName: storageService.profile.fullName,
                 state: storageService.profile.state,
+                playerLevel: storageService.profile.playerLevel,
                 highlightLinks: highlights
             )
         }

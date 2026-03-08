@@ -336,12 +336,14 @@ struct GameLogEntryView: View {
             let email = authService.currentUserEmail
             let userName = storageService.profile.fullName
             let state = storageService.profile.state
+            let level = storageService.profile.playerLevel
             let highlights = storageService.profile.highlightLinks
             Task {
                 await supabaseService.syncGameStats(
                     email: email,
                     userName: userName,
                     state: state,
+                    playerLevel: level,
                     game: game,
                     highlightLinks: highlights
                 )
