@@ -22,9 +22,14 @@ class GameDayViewModel {
     private let service = GameDayService()
     private let espnService = ESPNScoreService()
     private let backendService = BackendScoreService()
+    private let diskCache = GameCacheService()
     private var refreshTask: Task<Void, Never>?
     private var matchupCache: [String: (matchups: [GameMatchup], timestamp: Date)] = [:]
     var alertService: GameAlertService?
+
+    init() {
+        diskCache.clearOldCache(olderThan: 30)
+    }
 
     private func cacheKey(for date: Date, division: NCAADivision) -> String {
         let formatter = DateFormatter()
@@ -152,6 +157,18 @@ class GameDayViewModel {
             }
         }
 
+        if !isToday, matchupCache[key] == nil,
+           let diskCached = diskCache.loadCachedScoreboard(dateKey: key) {
+            let restored = diskCache.restoreMatchups(from: diskCached)
+            if !restored.isEmpty && restored.allSatisfy({ $0.isFinal }) {
+                matchups = restored
+                lastUpdated = diskCached.cachedAt
+                matchupCache[key] = (matchups: restored, timestamp: diskCached.cachedAt)
+                isLoading = false
+                return
+            }
+        }
+
         do {
             let oldMatchups = matchups
             let results = try await fetchMergedMatchups(for: selectedDate)
@@ -159,6 +176,7 @@ class GameDayViewModel {
             lastUpdated = Date()
             isLoading = false
             matchupCache[key] = (matchups: results, timestamp: Date())
+            diskCache.cacheScoreboard(dateKey: key, matchups: results)
             alertService?.processUpdates(oldGames: oldMatchups, newGames: results)
             alertService?.cleanupFinishedGames(results)
         } catch {
@@ -315,11 +333,34 @@ class GameDayViewModel {
 
     func selectGame(_ game: GameMatchup) {
         selectedGame = game
+
+        if game.isFinal, let gameId = game.ncaaGameID ?? (game.id.isEmpty ? nil : game.id),
+           let cached = diskCache.loadCachedGameDetail(gameId: gameId) {
+            let restoredFO = diskCache.restoreFaceoffPlayers(from: cached)
+            let restoredBS = diskCache.restoreTeamBoxscores(from: cached)
+            if !restoredFO.isEmpty || !restoredBS.isEmpty {
+                faceoffPlayers = restoredFO
+                teamBoxscores = restoredBS
+                isLoadingFaceoff = false
+                isLoadingBoxscore = false
+                return
+            }
+        }
+
         Task {
             async let faceoffTask: Void = loadFaceoffPlayers(for: game)
             async let boxscoreTask: Void = loadFullBoxscore(for: game)
             _ = await (faceoffTask, boxscoreTask)
+            cacheGameDetailIfFinal(game)
         }
+    }
+
+    private func cacheGameDetailIfFinal(_ game: GameMatchup) {
+        guard game.isFinal else { return }
+        guard !faceoffPlayers.isEmpty || !teamBoxscores.isEmpty else { return }
+        let gameId = game.ncaaGameID ?? game.id
+        guard !gameId.isEmpty else { return }
+        diskCache.cacheGameDetail(gameId: gameId, faceoffPlayers: faceoffPlayers, teamBoxscores: teamBoxscores)
     }
 
     func clearSelection() {
