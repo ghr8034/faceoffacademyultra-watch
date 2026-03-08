@@ -131,10 +131,7 @@ struct ProfileView: View {
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(350))
-                        authService.signOut()
-                    }
+                    authService.signOut()
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
@@ -480,21 +477,17 @@ struct ProfileView: View {
         storageService.saveProfile(profile)
         savedTrigger.toggle()
 
+        showSaveSuccess = true
         Task {
-            let success = await supabaseService.syncPlayerProfile(
+            try? await Task.sleep(for: .seconds(2))
+            showSaveSuccess = false
+        }
+
+        Task {
+            await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
-            if !success, let error = supabaseService.errorMessage {
-                saveErrorMessage = error
-                showSaveError = true
-                try? await Task.sleep(for: .seconds(3))
-                showSaveError = false
-            } else {
-                showSaveSuccess = true
-                try? await Task.sleep(for: .seconds(2))
-                showSaveSuccess = false
-            }
         }
 
         guard !selectedState.isEmpty else { return }
