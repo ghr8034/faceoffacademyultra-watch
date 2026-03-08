@@ -10,11 +10,9 @@ struct RootView: View {
     @State private var wasAuthenticated: Bool = false
     @State private var hasSeenPushOptIn: Bool = UserDefaults.standard.bool(forKey: "hasSeenPushOptIn")
 
-    private let devBypassLogin: Bool = true
-
     var body: some View {
         Group {
-            if devBypassLogin || (authService.isAuthenticated && authService.isEmailVerified && hasSeenPushOptIn) {
+            if authService.isAuthenticated && authService.isEmailVerified && hasSeenPushOptIn {
                 MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService, inAppMessageService: inAppMessageService)
                     .transition(.opacity)
             } else if authService.isAuthenticated && authService.isEmailVerified && !hasSeenPushOptIn {
