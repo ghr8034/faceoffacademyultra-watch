@@ -20,6 +20,8 @@ struct ProfileView: View {
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
+    @State private var shouldSignOut: Bool = false
+    @State private var isSaving: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
@@ -78,11 +80,14 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") {
+                    Button {
                         saveProfile()
+                    } label: {
+                        Text(isSaving ? "Saving..." : "Save")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(FOATheme.gold)
                     }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(FOATheme.gold)
+                    .disabled(isSaving)
                 }
             }
             .sensoryFeedback(.success, trigger: savedTrigger)
@@ -131,10 +136,18 @@ struct ProfileView: View {
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    authService.signOut()
+                    shouldSignOut = true
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
+            }
+            .onChange(of: shouldSignOut) { _, newValue in
+                if newValue {
+                    shouldSignOut = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        authService.signOut()
+                    }
+                }
             }
         }
     }
@@ -459,6 +472,9 @@ struct ProfileView: View {
     }
 
     private func saveProfile() {
+        guard !isSaving else { return }
+        isSaving = true
+
         var profile = storageService.profile
         profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
         profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
@@ -477,25 +493,29 @@ struct ProfileView: View {
         storageService.saveProfile(profile)
         savedTrigger.toggle()
 
-        showSaveSuccess = true
         Task {
-            try? await Task.sleep(for: .seconds(2))
-            showSaveSuccess = false
-        }
-
-        Task {
-            await supabaseService.syncPlayerProfile(
+            let success = await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
-        }
+            isSaving = false
+            if success {
+                withAnimation { showSaveSuccess = true }
+                try? await Task.sleep(for: .seconds(2))
+                withAnimation { showSaveSuccess = false }
+            } else {
+                saveErrorMessage = supabaseService.errorMessage ?? "Failed to sync profile"
+                withAnimation { showSaveError = true }
+                try? await Task.sleep(for: .seconds(3))
+                withAnimation { showSaveError = false }
+            }
 
-        guard !selectedState.isEmpty else { return }
-        Task {
-            await pushService.registerDeviceWithBackend(
-                email: authService.currentUserEmail,
-                state: selectedState
-            )
+            if !selectedState.isEmpty {
+                await pushService.registerDeviceWithBackend(
+                    email: authService.currentUserEmail,
+                    state: selectedState
+                )
+            }
         }
     }
 }
