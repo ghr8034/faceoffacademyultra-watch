@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GameDayView: View {
     @State private var viewModel = GameDayViewModel()
+    @State private var alertService = GameAlertService()
 
     var body: some View {
         NavigationStack {
@@ -45,7 +46,10 @@ struct GameDayView: View {
                     }
                 }
             }
-            .onAppear { viewModel.startAutoRefresh() }
+            .onAppear {
+                viewModel.alertService = alertService
+                viewModel.startAutoRefresh()
+            }
             .onDisappear { viewModel.stopAutoRefresh() }
         }
     }
@@ -167,9 +171,15 @@ struct GameDayView: View {
                     }
                 }
             } label: {
-                MatchupCard(game: game)
+                MatchupCard(game: game, isFollowing: alertService.isFollowing(game.id))
             }
             .buttonStyle(.plain)
+            .overlay(alignment: .topTrailing) {
+                GameAlertButton(isFollowing: alertService.isFollowing(game.id)) {
+                    alertService.toggleFollow(for: game)
+                }
+                .padding(8)
+            }
         }
     }
 
@@ -191,7 +201,29 @@ struct GameDayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            MatchupCard(game: game, expanded: true)
+            MatchupCard(game: game, expanded: true, isFollowing: alertService.isFollowing(game.id))
+                .overlay(alignment: .topTrailing) {
+                    GameAlertButton(isFollowing: alertService.isFollowing(game.id)) {
+                        alertService.toggleFollow(for: game)
+                    }
+                    .padding(8)
+                }
+
+            if alertService.isFollowing(game.id) && game.isLive {
+                HStack(spacing: 6) {
+                    Image(systemName: "bell.fill")
+                        .font(.caption2)
+                        .foregroundStyle(FOATheme.gold)
+                    Text("Alerts on: Quarter ends & goals in final 5 min")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(FOATheme.gold.opacity(0.1))
+                .clipShape(.rect(cornerRadius: 8))
+            }
 
             teamStatsSection
             faceoffSection
@@ -628,9 +660,30 @@ struct GameDayView: View {
     }
 }
 
+struct GameAlertButton: View {
+    let isFollowing: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            action()
+        } label: {
+            Image(systemName: isFollowing ? "bell.fill" : "bell")
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(isFollowing ? .black : .white.opacity(0.5))
+                .frame(width: 28, height: 28)
+                .background(isFollowing ? FOATheme.gold : .white.opacity(0.1))
+                .clipShape(.circle)
+        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: isFollowing)
+    }
+}
+
 struct MatchupCard: View {
     let game: GameMatchup
     var expanded: Bool = false
+    var isFollowing: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -708,8 +761,8 @@ struct MatchupCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(
-                    game.isLive ? .green.opacity(0.4) : .white.opacity(0.06),
-                    lineWidth: game.isLive ? 1.5 : 0.5
+                    isFollowing ? FOATheme.gold.opacity(0.4) : (game.isLive ? .green.opacity(0.4) : .white.opacity(0.06)),
+                    lineWidth: (game.isLive || isFollowing) ? 1.5 : 0.5
                 )
         )
     }

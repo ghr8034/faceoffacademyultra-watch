@@ -24,6 +24,7 @@ class GameDayViewModel {
     private let backendService = BackendScoreService()
     private var refreshTask: Task<Void, Never>?
     private var matchupCache: [String: (matchups: [GameMatchup], timestamp: Date)] = [:]
+    var alertService: GameAlertService?
 
     private func cacheKey(for date: Date, division: NCAADivision) -> String {
         let formatter = DateFormatter()
@@ -152,11 +153,14 @@ class GameDayViewModel {
         }
 
         do {
+            let oldMatchups = matchups
             let results = try await fetchMergedMatchups(for: selectedDate)
             matchups = results
             lastUpdated = Date()
             isLoading = false
             matchupCache[key] = (matchups: results, timestamp: Date())
+            alertService?.processUpdates(oldGames: oldMatchups, newGames: results)
+            alertService?.cleanupFinishedGames(results)
         } catch {
             if matchups.isEmpty {
                 errorMessage = "Unable to load scores. Check your connection and try again."
