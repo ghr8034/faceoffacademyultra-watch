@@ -4,9 +4,20 @@ struct GameDayView: View {
     let pushService: PushNotificationService
     @State private var viewModel = GameDayViewModel()
     @State private var alertService = GameAlertService()
+    @State private var showNotificationTip: Bool = false
 
     init(pushService: PushNotificationService) {
         self.pushService = pushService
+    }
+
+    private var shouldShowDailyTip: Bool {
+        let key = "gameDayNotificationTipLastShown"
+        guard let lastShown = UserDefaults.standard.object(forKey: key) as? Date else { return true }
+        return !Calendar.current.isDateInToday(lastShown)
+    }
+
+    private func markTipShownToday() {
+        UserDefaults.standard.set(Date(), forKey: "gameDayNotificationTipLastShown")
     }
 
     var body: some View {
@@ -54,8 +65,18 @@ struct GameDayView: View {
             .onAppear {
                 viewModel.alertService = alertService
                 viewModel.startAutoRefresh()
+                if shouldShowDailyTip {
+                    showNotificationTip = true
+                    markTipShownToday()
+                }
             }
             .onDisappear { viewModel.stopAutoRefresh() }
+            .sheet(isPresented: $showNotificationTip) {
+                NotificationTipSheet()
+                    .presentationDetents([.height(340)])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(FOATheme.cardBackground)
+            }
             .alert("Notifications Disabled", isPresented: $alertService.showPermissionPrompt) {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -973,5 +994,81 @@ struct FaceoffPlayerRow: View {
         .padding(.vertical, 10)
         .background(legibleColor.opacity(0.08))
         .background(FOATheme.cardBackground)
+    }
+}
+
+struct NotificationTipSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 20) {
+            ZStack {
+                Circle()
+                    .fill(FOATheme.gold.opacity(0.15))
+                    .frame(width: 72, height: 72)
+                Image(systemName: "bell.badge.fill")
+                    .font(.system(size: 32))
+                    .foregroundStyle(FOATheme.gold)
+                    .symbolEffect(.bounce, options: .repeating.speed(0.5))
+            }
+            .padding(.top, 8)
+
+            Text("Stay in the Game")
+                .font(.title3)
+                .fontWeight(.bold)
+                .foregroundStyle(.white)
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "clock.fill")
+                        .font(.body)
+                        .foregroundStyle(FOATheme.gold)
+                        .frame(width: 24)
+                    Text("Score updates every quarter")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "target")
+                        .font(.body)
+                        .foregroundStyle(FOATheme.gold)
+                        .frame(width: 24)
+                    Text("Goal-by-goal alerts in the last 5 min")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "flag.checkered")
+                        .font(.body)
+                        .foregroundStyle(FOATheme.gold)
+                        .frame(width: 24)
+                    Text("Final score notifications")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .padding(.horizontal, 4)
+
+            Text("Tap the bell icon on any game to turn on alerts.")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.45))
+                .multilineTextAlignment(.center)
+
+            Button {
+                dismiss()
+            } label: {
+                Text("Got It")
+                    .font(.subheadline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(FOATheme.gold)
+                    .clipShape(.capsule)
+            }
+            .padding(.horizontal, 20)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
     }
 }
