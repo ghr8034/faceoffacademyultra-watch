@@ -5,6 +5,10 @@ struct GameDayView: View {
     @State private var viewModel = GameDayViewModel()
     @State private var alertService = GameAlertService()
 
+    init(pushService: PushNotificationService) {
+        self.pushService = pushService
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
