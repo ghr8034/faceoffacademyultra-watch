@@ -189,11 +189,17 @@ class GameAlertService {
         let new = newPeriod.lowercased().trimmingCharacters(in: .whitespaces)
         guard old != new, !old.isEmpty else { return nil }
 
-        let periodNames = ["1st", "2nd", "3rd", "4th", "ot", "1st quarter", "2nd quarter", "3rd quarter", "4th quarter", "q1", "q2", "q3", "q4", "1st qtr", "2nd qtr", "3rd qtr", "4th qtr"]
+        let periodNames = [
+            "1st", "2nd", "3rd", "4th", "ot",
+            "1st quarter", "2nd quarter", "3rd quarter", "4th quarter",
+            "q1", "q2", "q3", "q4",
+            "1st qtr", "2nd qtr", "3rd qtr", "4th qtr",
+            "1st period", "2nd period", "3rd period", "4th period",
+            "overtime"
+        ]
         let oldIsPeriod = periodNames.contains(where: { old.contains($0) })
-        let newIsPeriod = periodNames.contains(where: { new.contains($0) })
 
-        if oldIsPeriod && newIsPeriod {
+        if oldIsPeriod {
             return oldPeriod
         }
         return nil
