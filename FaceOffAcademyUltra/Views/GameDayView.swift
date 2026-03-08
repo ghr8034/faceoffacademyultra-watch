@@ -62,15 +62,14 @@ struct GameDayView: View {
                     }
                 }
             }
-            .onAppear {
+            .task {
                 viewModel.alertService = alertService
-                viewModel.startAutoRefresh()
                 if shouldShowDailyTip {
                     showNotificationTip = true
                     markTipShownToday()
                 }
+                await viewModel.runAutoRefresh()
             }
-            .onDisappear { viewModel.stopAutoRefresh() }
             .sheet(isPresented: $showNotificationTip) {
                 NotificationTipSheet()
                     .presentationDetents([.height(340)])

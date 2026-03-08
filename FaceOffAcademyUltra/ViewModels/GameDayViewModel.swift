@@ -26,6 +26,9 @@ class GameDayViewModel {
     private var refreshTask: Task<Void, Never>?
     private var matchupCache: [String: (matchups: [GameMatchup], timestamp: Date)] = [:]
     var alertService: GameAlertService?
+    var refreshCycleCount: Int = 0
+    var lastRefreshError: String?
+    private var consecutiveErrors: Int = 0
 
     init() {
         diskCache.clearOldCache(olderThan: 30)
@@ -93,37 +96,92 @@ class GameDayViewModel {
         Task { await loadMatchups() }
     }
 
+    func runAutoRefresh() async {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshCycleCount = 0
+        consecutiveErrors = 0
+        lastRefreshError = nil
+
+        await loadMatchups()
+        if isToday && !hasLiveOrFinalGames {
+            await loadRecentResults()
+        }
+
+        while !Task.isCancelled {
+            let hasLive = matchups.contains(where: \.isLive)
+            let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
+            let hasUpcomingOnly = !matchups.isEmpty && matchups.allSatisfy { $0.isUpcoming }
+
+            let interval: Duration
+            if hasLive {
+                interval = consecutiveErrors > 2 ? .seconds(15) : .seconds(8)
+            } else if hasGamesExpectingScores {
+                interval = .seconds(15)
+            } else if hasUpcomingOnly {
+                interval = .seconds(45)
+            } else {
+                interval = .seconds(30)
+            }
+
+            do {
+                try await Task.sleep(for: interval)
+            } catch {
+                break
+            }
+
+            guard !Task.isCancelled else { break }
+
+            if isToday {
+                await performRefreshCycle()
+            }
+        }
+    }
+
+    private func performRefreshCycle() async {
+        let cycleStart = Date()
+        matchupCache.removeAll()
+
+        let oldMatchupCount = matchups.count
+
+        await loadMatchups(bypassCache: true)
+        syncSelectedGame()
+
+        let newHasLive = matchups.contains(where: \.isLive)
+
+        if matchups.isEmpty && oldMatchupCount > 0 {
+            consecutiveErrors += 1
+            lastRefreshError = "API returned empty results"
+            print("[GameDay] ⚠️ Refresh returned empty matchups (error #\(consecutiveErrors))")
+        } else {
+            if consecutiveErrors > 0 {
+                print("[GameDay] ✅ Recovered after \(consecutiveErrors) errors")
+            }
+            consecutiveErrors = 0
+            lastRefreshError = nil
+        }
+
+        let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
+        if hasActiveOrMissing {
+            await refreshLiveFaceoffStats()
+            syncSelectedGame()
+        }
+
+        if let game = selectedGame, (game.isLive || game.isFinal) {
+            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
+            async let boxscoreTask: Void = loadFullBoxscore(for: game)
+            _ = await (faceoffTask, boxscoreTask)
+        }
+
+        refreshCycleCount += 1
+        let elapsed = Date().timeIntervalSince(cycleStart)
+        print("[GameDay] Cycle #\(refreshCycleCount) done in \(String(format: "%.1f", elapsed))s — \(matchups.count) games, live=\(newHasLive)")
+    }
+
     func startAutoRefresh() {
         refreshTask?.cancel()
         refreshTask = Task {
-            await loadMatchups()
-            if isToday && !hasLiveOrFinalGames {
-                await loadRecentResults()
-            }
-            while !Task.isCancelled {
-                let hasLive = matchups.contains(where: \.isLive)
-                let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
-                let hasUpcomingOnly = !matchups.isEmpty && matchups.allSatisfy { $0.isUpcoming }
-                let interval: Duration = hasLive ? .seconds(8) : (hasGamesExpectingScores ? .seconds(15) : (hasUpcomingOnly ? .seconds(30) : .seconds(30)))
-                try? await Task.sleep(for: interval)
-                if !Task.isCancelled {
-                    if isToday {
-                        matchupCache.removeAll()
-                        await loadMatchups()
-                        syncSelectedGame()
-                        let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
-                        if hasActiveOrMissing {
-                            await refreshLiveFaceoffStats()
-                            syncSelectedGame()
-                        }
-                        if let game = selectedGame, (game.isLive || game.isFinal) {
-                            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
-                            async let boxscoreTask: Void = loadFullBoxscore(for: game)
-                            _ = await (faceoffTask, boxscoreTask)
-                        }
-                    }
-                }
-            }
+            await runAutoRefresh()
         }
     }
 
@@ -166,13 +224,13 @@ class GameDayViewModel {
         }
     }
 
-    func loadMatchups() async {
+    func loadMatchups(bypassCache: Bool = false) async {
         if matchups.isEmpty { isLoading = true }
         errorMessage = nil
 
         let key = cacheKey(for: selectedDate, division: selectedDivision)
 
-        if let cached = matchupCache[key] {
+        if !bypassCache, let cached = matchupCache[key] {
             let cacheAge = Date().timeIntervalSince(cached.timestamp)
             let allFinal = cached.matchups.allSatisfy { $0.isFinal || $0.isUpcoming }
             let hasLive = cached.matchups.contains(where: \.isLive)
@@ -211,6 +269,12 @@ class GameDayViewModel {
         do {
             let oldMatchups = matchups
             let results = try await fetchMergedMatchups(for: selectedDate)
+            if results.isEmpty && !oldMatchups.isEmpty {
+                print("[GameDay] ⚠️ API returned empty but we have \(oldMatchups.count) existing games — keeping existing")
+                lastUpdated = Date()
+                isLoading = false
+                return
+            }
             matchups = results
             lastUpdated = Date()
             isLoading = false
@@ -220,6 +284,7 @@ class GameDayViewModel {
             alertService?.processUpdates(oldGames: oldMatchups, newGames: results)
             alertService?.cleanupFinishedGames(results)
         } catch {
+            print("[GameDay] ❌ loadMatchups error: \(error.localizedDescription)")
             if matchups.isEmpty {
                 errorMessage = "Unable to load scores. Check your connection and try again."
             }
