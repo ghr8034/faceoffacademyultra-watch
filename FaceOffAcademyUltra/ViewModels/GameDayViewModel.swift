@@ -103,18 +103,23 @@ class GameDayViewModel {
             while !Task.isCancelled {
                 let hasLive = matchups.contains(where: \.isLive)
                 let hasGamesExpectingScores = selectedDivision != .d1 && matchups.contains { !$0.isLive && !$0.isFinal && !$0.homeScore.isEmpty }
-                let interval: Duration = hasLive ? .seconds(8) : (hasGamesExpectingScores ? .seconds(15) : .seconds(45))
+                let hasUpcomingOnly = !matchups.isEmpty && matchups.allSatisfy { $0.isUpcoming }
+                let interval: Duration = hasLive ? .seconds(8) : (hasGamesExpectingScores ? .seconds(15) : (hasUpcomingOnly ? .seconds(30) : .seconds(30)))
                 try? await Task.sleep(for: interval)
                 if !Task.isCancelled {
                     if isToday {
                         matchupCache.removeAll()
                         await loadMatchups()
+                        syncSelectedGame()
                         let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
                         if hasActiveOrMissing {
                             await refreshLiveFaceoffStats()
+                            syncSelectedGame()
                         }
-                        if let game = selectedGame {
-                            await loadFaceoffPlayers(for: game)
+                        if let game = selectedGame, (game.isLive || game.isFinal) {
+                            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
+                            async let boxscoreTask: Void = loadFullBoxscore(for: game)
+                            _ = await (faceoffTask, boxscoreTask)
                         }
                     }
                 }
@@ -125,6 +130,40 @@ class GameDayViewModel {
     func stopAutoRefresh() {
         refreshTask?.cancel()
         refreshTask = nil
+    }
+
+    private func syncSelectedGame() {
+        guard let current = selectedGame else { return }
+        if let updated = matchups.first(where: { $0.id == current.id }) {
+            selectedGame = GameMatchup(
+                id: updated.id,
+                homeTeam: updated.homeTeam,
+                awayTeam: updated.awayTeam,
+                homeScore: updated.homeScore,
+                awayScore: updated.awayScore,
+                homeColor: updated.homeColor,
+                awayColor: updated.awayColor,
+                homeRecord: updated.homeRecord,
+                awayRecord: updated.awayRecord,
+                homeRank: updated.homeRank,
+                awayRank: updated.awayRank,
+                gameState: updated.gameState,
+                startTime: updated.startTime,
+                currentPeriod: updated.currentPeriod,
+                contestClock: updated.contestClock,
+                finalMessage: updated.finalMessage,
+                homeConference: updated.homeConference,
+                awayConference: updated.awayConference,
+                homeFaceoffsWon: max(current.homeFaceoffsWon, updated.homeFaceoffsWon),
+                awayFaceoffsWon: max(current.awayFaceoffsWon, updated.awayFaceoffsWon),
+                totalFaceoffs: max(current.totalFaceoffs, updated.totalFaceoffs),
+                ncaaGameID: current.ncaaGameID ?? updated.ncaaGameID,
+                ncaaHomeIsESPNHome: current.ncaaHomeIsESPNHome ?? updated.ncaaHomeIsESPNHome,
+                backendContestId: current.backendContestId ?? updated.backendContestId,
+                homeLinescores: updated.homeLinescores ?? current.homeLinescores,
+                awayLinescores: updated.awayLinescores ?? current.awayLinescores
+            )
+        }
     }
 
     func loadMatchups() async {
@@ -177,6 +216,7 @@ class GameDayViewModel {
             isLoading = false
             matchupCache[key] = (matchups: results, timestamp: Date())
             diskCache.cacheScoreboard(dateKey: key, matchups: results)
+            syncSelectedGame()
             alertService?.processUpdates(oldGames: oldMatchups, newGames: results)
             alertService?.cleanupFinishedGames(results)
         } catch {
