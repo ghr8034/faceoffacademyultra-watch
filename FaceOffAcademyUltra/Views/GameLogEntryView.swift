@@ -7,6 +7,8 @@ struct GameLogEntryView: View {
     let supabaseService: SupabaseService
     let authService: AuthService
     let storageService: StorageService
+    let scheduleGame: ScheduleGame?
+    let scheduleViewModel: ScheduleViewModel?
 
     @State private var date: Date = Date()
     @State private var opponent: String = ""
@@ -19,13 +21,15 @@ struct GameLogEntryView: View {
     @State private var isPlayerStatsExpanded: Bool = false
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil, supabaseService: SupabaseService, authService: AuthService, storageService: StorageService) {
+    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil, supabaseService: SupabaseService, authService: AuthService, storageService: StorageService, scheduleGame: ScheduleGame? = nil, scheduleViewModel: ScheduleViewModel? = nil) {
         self.viewModel = viewModel
         self.seasonIndex = seasonIndex
         self.existingGame = existingGame
         self.supabaseService = supabaseService
         self.authService = authService
         self.storageService = storageService
+        self.scheduleGame = scheduleGame
+        self.scheduleViewModel = scheduleViewModel
     }
 
     private var foLost: Int {
@@ -86,6 +90,9 @@ struct GameLogEntryView: View {
                     if (game.goals > 0 || game.assists > 0 || game.groundBalls > 0) {
                         isPlayerStatsExpanded = true
                     }
+                } else if let sg = scheduleGame {
+                    date = sg.date
+                    opponent = sg.opponent
                 }
             }
         }
@@ -338,6 +345,10 @@ struct GameLogEntryView: View {
                     game: game,
                     highlightLinks: highlights
                 )
+            }
+
+            if let sg = scheduleGame {
+                scheduleViewModel?.linkGameLog(scheduleGameId: sg.id, gameLogId: game.id)
             }
         }
 

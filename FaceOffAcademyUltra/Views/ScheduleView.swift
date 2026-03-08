@@ -3,9 +3,14 @@ import SwiftUI
 struct ScheduleView: View {
     let scheduleViewModel: ScheduleViewModel
     let playerStatsViewModel: PlayerStatsViewModel
+    let supabaseService: SupabaseService
+    let authService: AuthService
+    let storageService: StorageService
     @State private var showAddGame: Bool = false
     @State private var editingGame: ScheduleGame? = nil
     @State private var showSyncConfirmation: Bool = false
+    @State private var loggingStatsGame: ScheduleGame? = nil
+    @State private var editingLinkedGame: ScheduleGame? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -67,6 +72,33 @@ struct ScheduleView: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Add all scheduled games to your device calendar with 1-hour reminders.")
+            }
+            .sheet(item: $loggingStatsGame) { game in
+                if !playerStatsViewModel.seasons.isEmpty {
+                    GameLogEntryView(
+                        viewModel: playerStatsViewModel,
+                        seasonIndex: playerStatsViewModel.selectedSeasonIndex,
+                        supabaseService: supabaseService,
+                        authService: authService,
+                        storageService: storageService,
+                        scheduleGame: game,
+                        scheduleViewModel: scheduleViewModel
+                    )
+                }
+            }
+            .sheet(item: $editingLinkedGame) { game in
+                if let logId = game.linkedGameLogId,
+                   let seasonIdx = playerStatsViewModel.seasons.firstIndex(where: { $0.games.contains(where: { $0.id == logId }) }),
+                   let existingLog = playerStatsViewModel.seasons[seasonIdx].games.first(where: { $0.id == logId }) {
+                    GameLogEntryView(
+                        viewModel: playerStatsViewModel,
+                        seasonIndex: seasonIdx,
+                        existingGame: existingLog,
+                        supabaseService: supabaseService,
+                        authService: authService,
+                        storageService: storageService
+                    )
+                }
             }
         }
     }
@@ -193,17 +225,32 @@ struct ScheduleView: View {
             }
 
             ForEach(games) { game in
-                scheduleRow(game, isUpcoming: isUpcoming)
-                    .contextMenu {
-                        Button { editingGame = game } label: {
-                            Label("Edit", systemImage: "pencil")
+                if !isUpcoming {
+                    Button {
+                        if game.linkedGameLogId != nil {
+                            editingLinkedGame = game
+                        } else {
+                            loggingStatsGame = game
                         }
-                        if isUpcoming && !game.isUpcoming == false {
+                    } label: {
+                        scheduleRow(game, isUpcoming: isUpcoming)
+                    }
+                    .contextMenu {
+                        if game.linkedGameLogId != nil {
                             Button {
-                                logGameFromSchedule(game)
+                                editingLinkedGame = game
+                            } label: {
+                                Label("Edit Stats", systemImage: "chart.bar.fill")
+                            }
+                        } else {
+                            Button {
+                                loggingStatsGame = game
                             } label: {
                                 Label("Log Stats", systemImage: "chart.bar.fill")
                             }
+                        }
+                        Button { editingGame = game } label: {
+                            Label("Edit Game", systemImage: "pencil")
                         }
                         Button(role: .destructive) {
                             scheduleViewModel.deleteGame(game)
@@ -211,6 +258,19 @@ struct ScheduleView: View {
                             Label("Delete", systemImage: "trash")
                         }
                     }
+                } else {
+                    scheduleRow(game, isUpcoming: isUpcoming)
+                        .contextMenu {
+                            Button { editingGame = game } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+                            Button(role: .destructive) {
+                                scheduleViewModel.deleteGame(game)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                }
             }
         }
     }
@@ -263,7 +323,30 @@ struct ScheduleView: View {
                     .foregroundStyle(.green.opacity(0.7))
             }
 
-            if game.linkedGameLogId != nil {
+            if !isUpcoming {
+                if game.linkedGameLogId != nil {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.green)
+                        Text("Logged")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.green.opacity(0.8))
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.caption2)
+                        Text("Log")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(FOATheme.gold)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(FOATheme.gold.opacity(0.15))
+                    .clipShape(.capsule)
+                }
+            } else if game.linkedGameLogId != nil {
                 Image(systemName: "chart.bar.fill")
                     .font(.caption)
                     .foregroundStyle(FOATheme.gold.opacity(0.7))
@@ -314,7 +397,4 @@ struct ScheduleView: View {
         return "IN \(days) DAYS"
     }
 
-    private func logGameFromSchedule(_ game: ScheduleGame) {
-        // placeholder for future linking
-    }
 }

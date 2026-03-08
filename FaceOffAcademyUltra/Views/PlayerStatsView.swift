@@ -65,7 +65,7 @@ struct PlayerStatsView: View {
                 GameLogEntryView(viewModel: viewModel, seasonIndex: viewModel.selectedSeasonIndex, existingGame: game, supabaseService: supabaseService, authService: authService, storageService: storageService)
             }
             .sheet(isPresented: $showSchedule) {
-                ScheduleView(scheduleViewModel: scheduleViewModel, playerStatsViewModel: viewModel)
+                ScheduleView(scheduleViewModel: scheduleViewModel, playerStatsViewModel: viewModel, supabaseService: supabaseService, authService: authService, storageService: storageService)
             }
             .alert("Add Season", isPresented: $showAddSeason) {
                 TextField("Year", value: $newSeasonYear, format: .number)
