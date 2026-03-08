@@ -312,19 +312,7 @@ class GameDayViewModel {
         }
         isLoadingFaceoff = true
 
-        var ncaaHasStats = false
         if let ncaaId, !ncaaId.isEmpty {
-            let detail = try? await service.fetchGameDetail(gameID: ncaaId)
-            ncaaHasStats = detail?.hasBoxscore == true || detail?.hasTeamStats == true
-        }
-
-        if !ncaaHasStats && !hasBackendContestId && (game.isLive || game.isFinal) {
-            faceoffUnavailableReason = "NCAA stats are delayed for this game. They may appear shortly."
-            isLoadingFaceoff = false
-            return
-        }
-
-        if let ncaaId, !ncaaId.isEmpty, ncaaHasStats {
             faceoffPlayers = await service.fetchFaceoffPlayers(gameID: ncaaId, teams: nil, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
         }
 
@@ -335,7 +323,7 @@ class GameDayViewModel {
             }
         }
 
-        if (game.isLive || game.isFinal) {
+        if game.isLive || game.isFinal {
             var homeFO = 0
             var awayFO = 0
             var totalFO = 0
@@ -407,6 +395,11 @@ class GameDayViewModel {
                 }
             }
         }
+
+        if faceoffPlayers.isEmpty && (game.isLive || game.isFinal) {
+            faceoffUnavailableReason = "Face-off stats are not yet available for this game. Tap Retry to check again."
+        }
+
         isLoadingFaceoff = false
     }
 
