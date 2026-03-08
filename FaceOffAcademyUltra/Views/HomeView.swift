@@ -230,7 +230,7 @@ struct HomeView: View {
                 .padding(.bottom, 16)
 
             VStack(spacing: 4) {
-                menuRow(icon: "chart.bar.fill", title: "Player Stats", color: .cyan) {
+                menuRow(icon: "chart.bar.fill", title: "Player Stats & Schedule", color: .cyan) {
                     pendingDestination = .playerStats
                     showMenu = false
                 }

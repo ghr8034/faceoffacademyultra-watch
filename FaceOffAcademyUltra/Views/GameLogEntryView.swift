@@ -206,7 +206,7 @@ struct GameLogEntryView: View {
                     Image(systemName: "chart.bar.fill")
                         .foregroundStyle(FOATheme.gold)
                         .frame(width: 24)
-                    Text("Player Stats")
+                    Text("Player Stats & Schedule")
                         .font(.headline)
                         .foregroundStyle(.white)
 

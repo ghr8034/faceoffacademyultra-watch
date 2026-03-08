@@ -31,7 +31,7 @@ struct PlayerStatsView: View {
                 }
             }
             .preferredColorScheme(.dark)
-            .navigationTitle("Player Stats")
+            .navigationTitle("Player Stats & Schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
