@@ -50,7 +50,9 @@ struct HomeView: View {
 
                     Spacer()
 
-                    statsBar
+                    lifetimeStatsBar
+
+                    todayStatsBar
 
                     bottomControls
                 }
@@ -202,23 +204,67 @@ struct HomeView: View {
         }
     }
 
-    private var statsBar: some View {
-        HStack(spacing: 0) {
-            statItem(value: "\(storageService.profile.totalReps)", label: "TOTAL REPS")
-            Divider()
-                .frame(height: 30)
-                .background(FOATheme.gold.opacity(0.3))
-            statItem(value: String(format: "%.0f", storageService.profile.totalPracticeMinutes), label: "MINUTES")
-            Divider()
-                .frame(height: 30)
-                .background(FOATheme.gold.opacity(0.3))
-            statItem(value: "\(storageService.sessions.count)", label: "SESSIONS")
+    private var lifetimeStatsBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .font(.caption2)
+                    .foregroundStyle(FOATheme.gold)
+                Text("LIFETIME")
+                    .font(.caption2)
+                    .fontWeight(.heavy)
+                    .tracking(2)
+                    .foregroundStyle(FOATheme.gold.opacity(0.7))
+            }
+
+            HStack(spacing: 0) {
+                statItem(value: "\(storageService.profile.totalReps)", label: "REPS")
+                Divider()
+                    .frame(height: 30)
+                    .background(FOATheme.gold.opacity(0.3))
+                statItem(value: String(format: "%.0f", storageService.profile.totalPracticeMinutes), label: "MINUTES")
+                Divider()
+                    .frame(height: 30)
+                    .background(FOATheme.gold.opacity(0.3))
+                statItem(value: "\(storageService.sessions.count)", label: "SESSIONS")
+            }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 12)
         .background(FOATheme.cardBackground)
         .clipShape(.rect(cornerRadius: 12))
         .padding(.horizontal)
-        .padding(.bottom, 20)
+    }
+
+    private var todayStatsBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: "calendar")
+                    .font(.caption2)
+                    .foregroundStyle(.cyan)
+                Text("TODAY")
+                    .font(.caption2)
+                    .fontWeight(.heavy)
+                    .tracking(2)
+                    .foregroundStyle(.cyan.opacity(0.7))
+            }
+
+            HStack(spacing: 0) {
+                statItem(value: "\(storageService.todayReps)", label: "REPS", accent: .cyan)
+                Divider()
+                    .frame(height: 30)
+                    .background(.cyan.opacity(0.3))
+                statItem(value: String(format: "%.0f", storageService.todayMinutes), label: "MINUTES", accent: .cyan)
+                Divider()
+                    .frame(height: 30)
+                    .background(.cyan.opacity(0.3))
+                statItem(value: "\(storageService.todaySessions)", label: "SESSIONS", accent: .cyan)
+            }
+        }
+        .padding(.vertical, 12)
+        .background(FOATheme.cardBackground)
+        .clipShape(.rect(cornerRadius: 12))
+        .padding(.horizontal)
+        .padding(.bottom, 16)
     }
 
     private var menuSheet: some View {
@@ -302,11 +348,12 @@ struct HomeView: View {
 
     }
 
-    private func statItem(value: String, label: String) -> some View {
+    private func statItem(value: String, label: String, accent: Color = FOATheme.gold) -> some View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.title2.bold())
-                .foregroundStyle(FOATheme.gold)
+                .foregroundStyle(accent)
+                .contentTransition(.numericText())
             Text(label)
                 .font(.caption2)
                 .fontWeight(.medium)

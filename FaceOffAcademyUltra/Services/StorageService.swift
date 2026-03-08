@@ -11,10 +11,19 @@ class StorageService {
     private let sessionsKey = "drillSessions"
     private let profileKey = "userProfile"
     private let settingsKey = "drillSettings"
+    private let dailyDateKey = "dailyStatsDate"
+    private let dailyRepsKey = "dailyReps"
+    private let dailyMinutesKey = "dailyMinutes"
+    private let dailySessionsKey = "dailySessions"
+
+    var todayReps: Int = 0
+    var todayMinutes: Double = 0
+    var todaySessions: Int = 0
     private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
 
     init() {
         loadAll()
+        loadDailyStats()
     }
 
     func loadAll() {
@@ -39,6 +48,7 @@ class StorageService {
         profile.totalPracticeMinutes += session.durationSeconds / 60.0
         persistSessions()
         persistProfile()
+        addDailyStats(reps: session.completedReps, minutes: session.durationSeconds / 60.0)
         syncWidget()
     }
 
@@ -69,6 +79,43 @@ class StorageService {
         if let data = try? JSONEncoder().encode(profile) {
             UserDefaults.standard.set(data, forKey: profileKey)
         }
+    }
+
+    private func loadDailyStats() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let storedDate = UserDefaults.standard.object(forKey: dailyDateKey) as? Date ?? .distantPast
+        if Calendar.current.isDate(storedDate, inSameDayAs: today) {
+            todayReps = UserDefaults.standard.integer(forKey: dailyRepsKey)
+            todayMinutes = UserDefaults.standard.double(forKey: dailyMinutesKey)
+            todaySessions = UserDefaults.standard.integer(forKey: dailySessionsKey)
+        } else {
+            todayReps = 0
+            todayMinutes = 0
+            todaySessions = 0
+            persistDailyStats()
+        }
+    }
+
+    private func addDailyStats(reps: Int, minutes: Double) {
+        let today = Calendar.current.startOfDay(for: Date())
+        let storedDate = UserDefaults.standard.object(forKey: dailyDateKey) as? Date ?? .distantPast
+        if !Calendar.current.isDate(storedDate, inSameDayAs: today) {
+            todayReps = 0
+            todayMinutes = 0
+            todaySessions = 0
+        }
+        todayReps += reps
+        todayMinutes += minutes
+        todaySessions += 1
+        persistDailyStats()
+    }
+
+    private func persistDailyStats() {
+        let today = Calendar.current.startOfDay(for: Date())
+        UserDefaults.standard.set(today, forKey: dailyDateKey)
+        UserDefaults.standard.set(todayReps, forKey: dailyRepsKey)
+        UserDefaults.standard.set(todayMinutes, forKey: dailyMinutesKey)
+        UserDefaults.standard.set(todaySessions, forKey: dailySessionsKey)
     }
 
     private func syncWidget() {
