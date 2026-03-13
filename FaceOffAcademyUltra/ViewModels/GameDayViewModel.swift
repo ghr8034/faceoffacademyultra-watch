@@ -169,7 +169,7 @@ class GameDayViewModel {
             async let liveStatsTask: Void = {
                 if hasActiveOrMissing {
                     await refreshLiveFaceoffStats()
-                    syncSelectedGame()
+                    await syncSelectedGame()
                 }
             }()
             _ = await (faceoffTask, boxscoreTask, liveStatsTask)
