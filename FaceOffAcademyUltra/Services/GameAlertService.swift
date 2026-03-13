@@ -143,11 +143,11 @@ class GameAlertService {
                 let homeScored = newHome - old.home
                 let awayScored = newAway - old.away
 
-                if homeScored > 0 && isInFinalMinutes(newGame) {
-                    sendGoalNotification(game: newGame, scoringTeam: newGame.homeTeam, newScore: "\(newAway) - \(newHome)", goalsScored: homeScored)
+                if homeScored > 0 {
+                    sendGoalNotification(game: newGame, scoringTeam: newGame.homeTeam, newScore: "\(newAway) - \(newHome)", goalsScored: homeScored, isCrunchTime: isInFinalMinutes(newGame))
                 }
-                if awayScored > 0 && isInFinalMinutes(newGame) {
-                    sendGoalNotification(game: newGame, scoringTeam: newGame.awayTeam, newScore: "\(newAway) - \(newHome)", goalsScored: awayScored)
+                if awayScored > 0 {
+                    sendGoalNotification(game: newGame, scoringTeam: newGame.awayTeam, newScore: "\(newAway) - \(newHome)", goalsScored: awayScored, isCrunchTime: isInFinalMinutes(newGame))
                 }
             }
 
@@ -205,10 +205,12 @@ class GameAlertService {
         return nil
     }
 
-    private func sendGoalNotification(game: GameMatchup, scoringTeam: String, newScore: String, goalsScored: Int) {
+    private func sendGoalNotification(game: GameMatchup, scoringTeam: String, newScore: String, goalsScored: Int, isCrunchTime: Bool = false) {
         let title = "\(game.awayTeam) vs \(game.homeTeam)"
+        let crunchPrefix = isCrunchTime ? "🚨 " : ""
         let goalText = goalsScored > 1 ? "\(goalsScored) goals" : "GOAL"
-        let body = "\(scoringTeam) \(goalText)! Score: \(newScore)"
+        let periodInfo = game.currentPeriod.isEmpty ? "" : " (\(game.currentPeriod))"
+        let body = "\(crunchPrefix)\(scoringTeam) \(goalText)! Score: \(newScore)\(periodInfo)"
         scheduleLocal(id: "goal-\(game.id)-\(Date().timeIntervalSince1970)", title: title, body: body)
     }
 

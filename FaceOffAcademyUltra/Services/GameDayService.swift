@@ -264,8 +264,18 @@ nonisolated class GameDayService: Sendable {
         return parts.joined(separator: " ")
     }
 
-    func fetchMatchups(for date: Date? = nil, division: NCAADivision = .d1, includeFaceoffs: Bool = false) async throws -> [GameMatchup] {
+    func fetchMatchups(for date: Date? = nil, division: NCAADivision = .d1, includeFaceoffs: Bool = false, lightweight: Bool = false) async throws -> [GameMatchup] {
         let games = try await fetchScoreboard(for: date, division: division)
+
+        if lightweight {
+            return games.compactMap { buildLightweightMatchup(from: $0) }.sorted { lhs, rhs in
+                let order: [String: Int] = ["live": 0, "final": 1, "pre": 2]
+                let lOrder = order[lhs.gameState] ?? 3
+                let rOrder = order[rhs.gameState] ?? 3
+                if lOrder != rOrder { return lOrder < rOrder }
+                return lhs.startTime < rhs.startTime
+            }
+        }
 
         let maxConcurrent = 6
         var matchups: [GameMatchup] = []
@@ -296,6 +306,42 @@ nonisolated class GameDayService: Sendable {
             if lOrder != rOrder { return lOrder < rOrder }
             return lhs.startTime < rhs.startTime
         }
+    }
+
+    private func buildLightweightMatchup(from game: ScoreboardGame) -> GameMatchup? {
+        let state: String
+        switch game.gameState.lowercased() {
+        case "i", "live", "in": state = "live"
+        case "f", "final": state = "final"
+        default: state = "pre"
+        }
+
+        let finalMsg = state == "final" ? (game.finalMessage.isEmpty ? "FINAL" : game.finalMessage) : ""
+
+        return GameMatchup(
+            id: game.gameID,
+            homeTeam: game.home.names.short,
+            awayTeam: game.away.names.short,
+            homeScore: game.home.score,
+            awayScore: game.away.score,
+            homeColor: .gray,
+            awayColor: .gray,
+            homeRecord: "",
+            awayRecord: "",
+            homeRank: game.home.rank,
+            awayRank: game.away.rank,
+            gameState: state,
+            startTime: game.startTime,
+            currentPeriod: game.currentPeriod,
+            contestClock: game.contestClock,
+            finalMessage: finalMsg,
+            homeConference: game.home.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
+            awayConference: game.away.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
+            homeFaceoffsWon: 0,
+            awayFaceoffsWon: 0,
+            totalFaceoffs: 0,
+            ncaaGameID: game.gameID
+        )
     }
 
     func fetchFaceoffStatsForMatchup(_ matchup: GameMatchup) async -> GameMatchup {

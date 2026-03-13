@@ -256,8 +256,8 @@ struct GameDayView: View {
                             .foregroundStyle(FOATheme.gold)
                     }
                     HStack(spacing: 12) {
+                        Label("All goals", systemImage: "target")
                         Label("Quarter scores", systemImage: "clock.fill")
-                        Label("Goals in final 5 min", systemImage: "target")
                     }
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.5))
@@ -274,13 +274,27 @@ struct GameDayView: View {
                     RoundedRectangle(cornerRadius: 10)
                         .strokeBorder(FOATheme.gold.opacity(0.2), lineWidth: 0.5)
                 )
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             linescoreSection(game)
+                .transition(.opacity.combined(with: .offset(y: 8)))
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: game.homeLinescores)
+
             teamStatsSection
+                .transition(.opacity.combined(with: .offset(y: 8)))
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: viewModel.teamBoxscores.count)
+
             goalieStatsSection
+                .transition(.opacity.combined(with: .offset(y: 8)))
+
             faceoffSection
+                .transition(.opacity.combined(with: .offset(y: 8)))
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: viewModel.faceoffPlayers.count)
+
             playerBoxscoreSection
+                .transition(.opacity.combined(with: .offset(y: 8)))
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: viewModel.teamBoxscores.count)
         }
     }
 
@@ -476,7 +490,9 @@ struct GameDayView: View {
                 }
             }
 
-            if viewModel.teamBoxscores.count >= 2 {
+            if viewModel.isLoadingBoxscore && viewModel.teamBoxscores.isEmpty {
+                statsLoadingPlaceholder
+            } else if viewModel.teamBoxscores.count >= 2 {
                 let away = viewModel.teamBoxscores[0]
                 let home = viewModel.teamBoxscores[1]
 
@@ -665,7 +681,9 @@ struct GameDayView: View {
                 }
             }
 
-            if viewModel.teamBoxscores.isEmpty && !viewModel.isLoadingBoxscore {
+            if viewModel.isLoadingBoxscore && viewModel.teamBoxscores.isEmpty {
+                statsLoadingPlaceholder
+            } else if viewModel.teamBoxscores.isEmpty && !viewModel.isLoadingBoxscore {
                 VStack(spacing: 8) {
                     Image(systemName: "person.3")
                         .font(.title2)
@@ -812,6 +830,29 @@ struct GameDayView: View {
             }
         }
         .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private var statsLoadingPlaceholder: some View {
+        VStack(spacing: 8) {
+            ForEach(0..<4, id: \.self) { _ in
+                HStack {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(.white.opacity(0.06))
+                        .frame(height: 14)
+                        .frame(maxWidth: .infinity)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(.white.opacity(0.04))
+                        .frame(width: 40, height: 14)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(.white.opacity(0.04))
+                        .frame(width: 40, height: 14)
+                }
+            }
+        }
+        .padding(16)
+        .background(FOATheme.cardBackground)
+        .clipShape(.rect(cornerRadius: 12))
+        .shimmering()
     }
 
     private func legibleColor(_ color: Color) -> Color {

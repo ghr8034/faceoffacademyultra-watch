@@ -115,13 +115,13 @@ class GameDayViewModel {
 
             let interval: Duration
             if hasLive {
-                interval = consecutiveErrors > 2 ? .seconds(15) : .seconds(8)
+                interval = consecutiveErrors > 2 ? .seconds(10) : .seconds(5)
             } else if hasGamesExpectingScores {
-                interval = .seconds(15)
+                interval = .seconds(10)
             } else if hasUpcomingOnly {
-                interval = .seconds(45)
-            } else {
                 interval = .seconds(30)
+            } else {
+                interval = .seconds(20)
             }
 
             do {
@@ -162,15 +162,20 @@ class GameDayViewModel {
         }
 
         let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
-        if hasActiveOrMissing {
-            await refreshLiveFaceoffStats()
-            syncSelectedGame()
-        }
 
         if let game = selectedGame, (game.isLive || game.isFinal) {
             async let faceoffTask: Void = loadFaceoffPlayers(for: game)
             async let boxscoreTask: Void = loadFullBoxscore(for: game)
-            _ = await (faceoffTask, boxscoreTask)
+            async let liveStatsTask: Void = {
+                if hasActiveOrMissing {
+                    await refreshLiveFaceoffStats()
+                    syncSelectedGame()
+                }
+            }()
+            _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+        } else if hasActiveOrMissing {
+            await refreshLiveFaceoffStats()
+            syncSelectedGame()
         }
 
         refreshCycleCount += 1
@@ -742,7 +747,7 @@ class GameDayViewModel {
             (try? await espnService.fetchScoreboard(for: date)) ?? []
         }()
         async let ncaaTask: [GameMatchup] = {
-            (try? await service.fetchMatchups(for: date, division: selectedDivision, includeFaceoffs: false)) ?? []
+            (try? await service.fetchMatchups(for: date, division: selectedDivision, includeFaceoffs: false, lightweight: true)) ?? []
         }()
         async let backendTask: [GameMatchup] = {
             (try? await backendService.fetchScoreboard(for: date, division: selectedDivision)) ?? []
@@ -751,8 +756,6 @@ class GameDayViewModel {
         let espnGames = await espnTask
         let ncaaGames = await ncaaTask
         let backendGames = await backendTask
-
-
 
         var ncaaByTeamPair: [String: GameMatchup] = [:]
         for g in ncaaGames {
