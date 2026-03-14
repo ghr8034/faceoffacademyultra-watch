@@ -192,13 +192,13 @@ class GameDayViewModel {
             if gameChanged {
                 async let faceoffTask: Void = loadFaceoffPlayers(for: game)
                 async let boxscoreTask: Void = loadFullBoxscore(for: game)
-                async let liveStatsTask: Void = {
-                    if hasActiveOrMissing {
-                        await self.refreshLiveFaceoffStats()
-                        await self.syncSelectedGame()
-                    }
-                }()
-                _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+                if hasActiveOrMissing {
+                    async let liveStatsTask: Void = refreshLiveFaceoffStats()
+                    _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+                    syncSelectedGame()
+                } else {
+                    _ = await (faceoffTask, boxscoreTask)
+                }
             } else if hasActiveOrMissing && shouldFetchDetailedStats {
                 await refreshLiveFaceoffStats()
                 syncSelectedGame()

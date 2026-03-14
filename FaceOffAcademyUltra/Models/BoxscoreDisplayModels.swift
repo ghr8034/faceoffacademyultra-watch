@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct TeamBoxscoreDisplay: Identifiable, Sendable {
+nonisolated struct TeamBoxscoreDisplay: Identifiable, Sendable {
     let id: String
     let teamName: String
     let teamColor: Color
@@ -39,7 +39,7 @@ struct TeamBoxscoreDisplay: Identifiable, Sendable {
     }
 }
 
-struct TeamLevelStats: Sendable {
+nonisolated struct TeamLevelStats: Sendable {
     let goals: Int?
     let shots: Int?
     let shotsOnGoal: Int?
@@ -52,7 +52,7 @@ struct TeamLevelStats: Sendable {
     let clearAttempts: Int?
 }
 
-struct GoalieBoxscoreDisplay: Identifiable, Sendable {
+nonisolated struct GoalieBoxscoreDisplay: Identifiable, Sendable {
     let id: String
     let firstName: String
     let lastName: String
@@ -73,7 +73,7 @@ struct GoalieBoxscoreDisplay: Identifiable, Sendable {
     }
 }
 
-struct PlayerBoxscoreDisplay: Identifiable, Sendable {
+nonisolated struct PlayerBoxscoreDisplay: Identifiable, Sendable {
     let id: String
     let firstName: String
     let lastName: String

@@ -177,7 +177,7 @@ final class HandSpeedTrackingService: NSObject {
     }
 }
 
-extension HandSpeedTrackingService: @preconcurrency ARSessionDelegate {
+extension HandSpeedTrackingService: ARSessionDelegate {
     nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) {
         let pixelBuffer = frame.capturedImage
         let timestamp = frame.timestamp

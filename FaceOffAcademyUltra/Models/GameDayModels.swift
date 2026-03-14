@@ -327,7 +327,7 @@ extension PlayerStatsLacrosse: Codable {
     }
 }
 
-struct GameMatchup: Identifiable, Sendable {
+nonisolated struct GameMatchup: Identifiable, Sendable {
     let id: String
     let homeTeam: String
     let awayTeam: String
@@ -390,7 +390,7 @@ struct GameMatchup: Identifiable, Sendable {
     var isUpcoming: Bool { gameState == "pre" }
 }
 
-struct FaceoffPlayer: Identifiable, Sendable {
+nonisolated struct FaceoffPlayer: Identifiable, Sendable {
     let id: String
     let name: String
     let number: Int
