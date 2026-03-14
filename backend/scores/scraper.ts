@@ -9,6 +9,7 @@ const SEASON_DIVISION_IDS: Record<string, number> = {
 };
 
 const NCAA_API_BASE = "https://ncaa-api.henrygd.me";
+const ESPN_API_BASE = "https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse";
 
 interface CacheEntry<T> {
   data: T;
@@ -40,8 +41,26 @@ interface ScrapedGame {
   homeRecord: string;
   gameState: string;
   contestId: string;
+  gameId: string;
   awayLinescores: string[];
   homeLinescores: string[];
+  startTime: string;
+  espnGameId: string;
+  statusDetail: string;
+}
+
+interface FaceoffTeamData {
+  teamName: string;
+  faceoffsWon: number;
+  faceoffsLost: number;
+}
+
+interface FaceoffPlayerData {
+  name: string;
+  team: string;
+  faceoffsWon: number;
+  faceoffsLost: number;
+  groundBalls: number;
 }
 
 function parseTeamAndRecord(raw: string): { name: string; record: string } {
@@ -77,12 +96,21 @@ function parseGamesFromHTML(html: string): ScrapedGame[] {
     const contestId = contestMatch ? contestMatch[1] : "";
 
     let gameState = "pre";
-    if (/Final/i.test(table) || /livestream_game_over/.test(table)) {
+    const hasLiveIndicator = /livestream_connection_active/.test(table);
+    const hasFinalIndicator = /Final/i.test(table) || /livestream_game_over/.test(table);
+
+    if (hasFinalIndicator && !hasLiveIndicator) {
       gameState = "final";
-    } else if (/livestream_connection_active/.test(table)) {
+    } else if (hasLiveIndicator) {
       gameState = "live";
     } else if (totalScores.length >= 2) {
-      gameState = "final";
+      const awayS = parseInt(totalScores[0]) || 0;
+      const homeS = parseInt(totalScores[1]) || 0;
+      if (awayS === 0 && homeS === 0) {
+        gameState = "pre";
+      } else {
+        gameState = "final";
+      }
     }
 
     const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
@@ -133,20 +161,211 @@ function parseGamesFromHTML(html: string): ScrapedGame[] {
       homeRecord: teams[1].record,
       gameState,
       contestId,
+      gameId: "",
       awayLinescores,
       homeLinescores,
+      startTime: "",
+      espnGameId: "",
+      statusDetail: gameState === "live" ? "In Progress" : gameState === "final" ? "Final" : "",
     });
   }
 
   return games;
 }
 
+interface ESPNGame {
+  awayTeam: string;
+  homeTeam: string;
+  awayScore: string;
+  homeScore: string;
+  awayRecord: string;
+  homeRecord: string;
+  gameState: string;
+  statusDetail: string;
+  espnGameId: string;
+  startTime: string;
+}
+
+async function fetchESPNScoreboard(dateStr?: string): Promise<ESPNGame[]> {
+  try {
+    let url = `${ESPN_API_BASE}/scoreboard`;
+    if (dateStr) {
+      const parts = dateStr.split("/");
+      if (parts.length === 3) {
+        url += `?dates=${parts[2]}${parts[0]}${parts[1]}`;
+      } else {
+        const cleaned = dateStr.replace(/[\/\-]/g, "");
+        url += `?dates=${cleaned}`;
+      }
+    }
+
+    const response = await fetch(url, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+
+    if (!response.ok) return [];
+
+    const data = await response.json() as any;
+    const events = data?.events || [];
+    const games: ESPNGame[] = [];
+
+    for (const event of events) {
+      const competition = event.competitions?.[0];
+      if (!competition) continue;
+
+      const competitors = competition.competitors || [];
+      const away = competitors.find((c: any) => c.homeAway === "away");
+      const home = competitors.find((c: any) => c.homeAway === "home");
+
+      if (!away || !home) continue;
+
+      const status = event.status?.type?.name || "STATUS_SCHEDULED";
+      let gameState = "pre";
+      if (status === "STATUS_IN_PROGRESS" || status === "STATUS_HALFTIME") {
+        gameState = "live";
+      } else if (status === "STATUS_FINAL" || status === "STATUS_FINAL_OT") {
+        gameState = "final";
+      }
+
+      games.push({
+        awayTeam: away.team?.displayName || away.team?.name || "Unknown",
+        homeTeam: home.team?.displayName || home.team?.name || "Unknown",
+        awayScore: away.score || "0",
+        homeScore: home.score || "0",
+        awayRecord: away.records?.[0]?.summary || "",
+        homeRecord: home.records?.[0]?.summary || "",
+        gameState,
+        statusDetail: event.status?.type?.shortDetail || event.status?.type?.detail || "",
+        espnGameId: event.id || "",
+        startTime: event.date || "",
+      });
+    }
+
+    return games;
+  } catch (error) {
+    console.error("[ESPN] Scoreboard fetch failed:", error);
+    return [];
+  }
+}
+
+async function fetchNCAAAPIScoreboard(date: string, division: string): Promise<ScrapedGame[]> {
+  try {
+    const parts = date.split("/");
+    if (parts.length !== 3) return [];
+    const [month, day, year] = parts;
+    const url = `${NCAA_API_BASE}/scoreboard/lacrosse-men/${division}/${year}/${month}/${day}/all-conf`;
+
+    const response = await fetch(url, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+
+    if (!response.ok) {
+      console.error(`[NCAA-API] Scoreboard returned ${response.status}`);
+      return [];
+    }
+
+    const data = await response.json() as any;
+    const games: ScrapedGame[] = [];
+
+    const rawGames = data?.games || [];
+
+    for (const g of rawGames) {
+      const game = g?.game || g;
+      const away = game?.away || {};
+      const home = game?.home || {};
+
+      let gameState = "pre";
+      const state = (game?.gameState || game?.currentPeriod || "").toLowerCase();
+      const finalCheck = (game?.finalMessage || "").toLowerCase();
+
+      if (finalCheck.includes("final") || state === "final") {
+        gameState = "final";
+      } else if (state && state !== "pre" && !state.includes("scheduled")) {
+        gameState = "live";
+      }
+
+      const gameId = String(game?.gameID || game?.id || game?.contestId || "");
+
+      games.push({
+        awayTeam: away?.names?.short || away?.names?.full || away?.teamName || "Unknown",
+        homeTeam: home?.names?.short || home?.names?.full || home?.teamName || "Unknown",
+        awayScore: String(away?.score ?? ""),
+        homeScore: String(home?.score ?? ""),
+        awayRecord: away?.record || "",
+        homeRecord: home?.record || "",
+        gameState,
+        contestId: "",
+        gameId,
+        awayLinescores: [],
+        homeLinescores: [],
+        startTime: game?.startTime || game?.startDate || "",
+        espnGameId: "",
+        statusDetail: game?.currentPeriod || finalCheck || "",
+      });
+    }
+
+    return games;
+  } catch (error) {
+    console.error("[NCAA-API] Scoreboard fetch failed:", error);
+    return [];
+  }
+}
+
+function fuzzyTeamMatch(a: string, b: string): boolean {
+  const normalize = (s: string) =>
+    s.toLowerCase()
+      .replace(/[^a-z\s]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const na = normalize(a);
+  const nb = normalize(b);
+
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+
+  const wordsA = na.split(" ");
+  const wordsB = nb.split(" ");
+  if (wordsA[0] === wordsB[0] && wordsA[0].length > 3) return true;
+
+  return false;
+}
+
+async function fetchStatsNCAAScrape(gameDate: string, division: string): Promise<ScrapedGame[]> {
+  const seasonDivId = SEASON_DIVISION_IDS[division];
+  if (!seasonDivId) return [];
+
+  const url = `https://stats.ncaa.org/season_divisions/${seasonDivId}/livestream_scoreboards?utf8=%E2%9C%93&game_date=${encodeURIComponent(
+    gameDate
+  )}&conference_id=0&commit=Submit`;
+
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+        Accept: "text/html",
+      },
+    });
+
+    if (!response.ok) {
+      console.error(`[stats.ncaa.org] Returned ${response.status} — season_division ID ${seasonDivId} may be outdated`);
+      return [];
+    }
+
+    const html = await response.text();
+    return parseGamesFromHTML(html);
+  } catch (error) {
+    console.error("[stats.ncaa.org] Scrape failed:", error);
+    return [];
+  }
+}
+
 app.get("/scoreboard/:division", async (c) => {
   const division = c.req.param("division").toLowerCase();
   const dateParam = c.req.query("date");
 
-  const seasonDivId = SEASON_DIVISION_IDS[division];
-  if (!seasonDivId) {
+  if (!["d1", "d2", "d3"].includes(division)) {
     return c.json({ error: "Invalid division. Use d1, d2, or d3." }, 400);
   }
 
@@ -181,43 +400,85 @@ app.get("/scoreboard/:division", async (c) => {
     });
   }
 
-  const url = `https://stats.ncaa.org/season_divisions/${seasonDivId}/livestream_scoreboards?utf8=%E2%9C%93&game_date=${encodeURIComponent(
-    gameDate
-  )}&conference_id=0&commit=Submit`;
+  const [ncaaApiGames, espnGames, scrapedGames] = await Promise.all([
+    fetchNCAAAPIScoreboard(gameDate, division),
+    division === "d1" ? fetchESPNScoreboard(gameDate) : Promise.resolve([]),
+    fetchStatsNCAAScrape(gameDate, division),
+  ]);
 
-  try {
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-        Accept: "text/html",
-      },
-    });
+  console.log(`[Scoreboard] Sources returned: NCAA-API=${ncaaApiGames.length}, ESPN=${espnGames.length}, Scrape=${scrapedGames.length}`);
 
-    if (!response.ok) {
-      return c.json(
-        { error: "Failed to fetch NCAA stats", status: response.status },
-        502
+  let games: ScrapedGame[] = [];
+
+  if (ncaaApiGames.length > 0) {
+    games = ncaaApiGames;
+
+    for (const game of games) {
+      const espnMatch = espnGames.find(
+        (e) => fuzzyTeamMatch(e.homeTeam, game.homeTeam)
       );
+      if (espnMatch) {
+        game.espnGameId = espnMatch.espnGameId;
+        game.statusDetail = espnMatch.statusDetail || game.statusDetail;
+        game.startTime = espnMatch.startTime || game.startTime;
+        if (espnMatch.gameState === "live") {
+          game.gameState = "live";
+          game.awayScore = espnMatch.awayScore || game.awayScore;
+          game.homeScore = espnMatch.homeScore || game.homeScore;
+        }
+        if (espnMatch.awayRecord) game.awayRecord = espnMatch.awayRecord;
+        if (espnMatch.homeRecord) game.homeRecord = espnMatch.homeRecord;
+      }
     }
 
-    const html = await response.text();
-    const games = parseGamesFromHTML(html);
-
-    scoreboardCache.set(cacheKey, { data: games, timestamp: Date.now() });
-
-    return c.json({
-      division,
-      date: gameDate,
-      games,
-      scrapedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    return c.json(
-      { error: "Scraper error", message: String(error) },
-      500
-    );
+    for (const game of games) {
+      const scraped = scrapedGames.find(
+        (s) => fuzzyTeamMatch(s.homeTeam, game.homeTeam)
+      );
+      if (scraped?.contestId) {
+        game.contestId = scraped.contestId;
+        if (scraped.awayLinescores.length > 0) game.awayLinescores = scraped.awayLinescores;
+        if (scraped.homeLinescores.length > 0) game.homeLinescores = scraped.homeLinescores;
+      }
+    }
+  } else if (scrapedGames.length > 0) {
+    games = scrapedGames;
+    for (const game of games) {
+      const espnMatch = espnGames.find(
+        (e) => fuzzyTeamMatch(e.homeTeam, game.homeTeam)
+      );
+      if (espnMatch) {
+        game.espnGameId = espnMatch.espnGameId;
+        game.statusDetail = espnMatch.statusDetail || game.statusDetail;
+        game.startTime = espnMatch.startTime || game.startTime;
+        if (espnMatch.gameState === "live") {
+          game.gameState = "live";
+        }
+      }
+    }
+  } else if (espnGames.length > 0) {
+    games = espnGames.map((e) => ({
+      ...e,
+      contestId: "",
+      gameId: "",
+      awayLinescores: [],
+      homeLinescores: [],
+    }));
   }
+
+  scoreboardCache.set(cacheKey, { data: games, timestamp: Date.now() });
+
+  return c.json({
+    division,
+    date: gameDate,
+    games,
+    sources: {
+      ncaaApi: ncaaApiGames.length,
+      espn: espnGames.length,
+      scrape: scrapedGames.length,
+    },
+    scrapedAt: new Date().toISOString(),
+  });
 });
 
 app.get("/boxscore/:contestId", async (c) => {
@@ -249,7 +510,8 @@ app.get("/boxscore/:contestId", async (c) => {
     });
 
     if (!response.ok) {
-      return c.json({ error: "Failed to fetch box score" }, 502);
+      console.error(`[Boxscore] Contest ${contestId} returned ${response.status}`);
+      return c.json({ error: "Failed to fetch box score", status: response.status }, 502);
     }
 
     const html = await response.text();
@@ -263,6 +525,7 @@ app.get("/boxscore/:contestId", async (c) => {
       scrapedAt: new Date().toISOString(),
     });
   } catch (error) {
+    console.error(`[Boxscore] Error for contest ${contestId}:`, error);
     return c.json({ error: "Scraper error", message: String(error) }, 500);
   }
 });
@@ -323,6 +586,7 @@ app.get("/faceoff-stats/:gameId", async (c) => {
   const contestId = c.req.query("contestId") || "";
 
   const results: { source: string; homeFOWon: number; awayFOWon: number; total: number; teams: FaceoffTeamData[]; players: FaceoffPlayerData[] }[] = [];
+  const errors: { source: string; error: string }[] = [];
 
   const fetchPromises: Promise<void>[] = [];
 
@@ -332,7 +596,10 @@ app.get("/faceoff-stats/:gameId", async (c) => {
         const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/team-stats`, {
           headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          errors.push({ source: "ncaa-team-stats", error: `HTTP ${res.status}` });
+          return;
+        }
         const data = await res.json() as any;
         const teams = data.teams || [];
         const boxscores = data.teamBoxscore || [];
@@ -351,7 +618,9 @@ app.get("/faceoff-stats/:gameId", async (c) => {
         if (homeFO + awayFO > 0) {
           results.push({ source: "ncaa-team-stats", homeFOWon: homeFO, awayFOWon: awayFO, total: homeFO + awayFO, teams: [], players: [] });
         }
-      } catch {}
+      } catch (e) {
+        errors.push({ source: "ncaa-team-stats", error: String(e) });
+      }
     })()
   );
 
@@ -361,7 +630,10 @@ app.get("/faceoff-stats/:gameId", async (c) => {
         const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/boxscore`, {
           headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          errors.push({ source: "ncaa-boxscore", error: `HTTP ${res.status}` });
+          return;
+        }
         const data = await res.json() as any;
         const teams = data.teams || [];
         const boxscores = data.teamBoxscore || [];
@@ -381,7 +653,9 @@ app.get("/faceoff-stats/:gameId", async (c) => {
         if (homeFO + awayFO > 0) {
           results.push({ source: "ncaa-boxscore", homeFOWon: homeFO, awayFOWon: awayFO, total: homeFO + awayFO, teams: [], players: [] });
         }
-      } catch {}
+      } catch (e) {
+        errors.push({ source: "ncaa-boxscore", error: String(e) });
+      }
     })()
   );
 
@@ -395,7 +669,10 @@ app.get("/faceoff-stats/:gameId", async (c) => {
               Accept: "text/html",
             },
           });
-          if (!res.ok) return;
+          if (!res.ok) {
+            errors.push({ source: "stats-ncaa-scrape", error: `HTTP ${res.status}` });
+            return;
+          }
           const html = await res.text();
           const parsed = parseFaceoffFromBoxscore(html);
           const total = parsed.teams.reduce((sum, t) => sum + t.faceoffsWon, 0);
@@ -409,7 +686,9 @@ app.get("/faceoff-stats/:gameId", async (c) => {
               players: parsed.players,
             });
           }
-        } catch {}
+        } catch (e) {
+          errors.push({ source: "stats-ncaa-scrape", error: String(e) });
+        }
       })()
     );
   }
@@ -426,7 +705,10 @@ app.get("/faceoff-stats/:gameId", async (c) => {
           const res = await fetch(`${NCAA_API_BASE}/game/${gameId}/play-by-play`, {
             headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
           });
-          if (!res.ok) return;
+          if (!res.ok) {
+            errors.push({ source: "ncaa-play-by-play", error: `HTTP ${res.status}` });
+            return;
+          }
           pbpData = await res.json();
           ncaaTeamStatsCache.set(pbpCacheKey, { data: pbpData, timestamp: Date.now() });
         }
@@ -441,7 +723,9 @@ app.get("/faceoff-stats/:gameId", async (c) => {
             players: [],
           });
         }
-      } catch {}
+      } catch (e) {
+        errors.push({ source: "ncaa-play-by-play", error: String(e) });
+      }
     })()
   );
 
@@ -455,7 +739,49 @@ app.get("/faceoff-stats/:gameId", async (c) => {
     hasFaceoffData: !!best,
     faceoffs: best || { source: "none", homeFOWon: 0, awayFOWon: 0, total: 0, teams: [], players: [] },
     allSources: results.map(r => ({ source: r.source, total: r.total })),
+    errors: errors.length > 0 ? errors : undefined,
     fetchedAt: new Date().toISOString(),
+  });
+});
+
+app.get("/health", async (c) => {
+  const checks: Record<string, string> = {};
+
+  try {
+    const res = await fetch(`${NCAA_API_BASE}/scoreboard/lacrosse-men/d1`, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+    checks.ncaaApi = res.ok ? "OK" : `HTTP ${res.status}`;
+  } catch (e) {
+    checks.ncaaApi = `FAIL: ${String(e)}`;
+  }
+
+  try {
+    const res = await fetch(`${ESPN_API_BASE}/scoreboard`, {
+      headers: { "User-Agent": "FaceOffAcademyAPI/1.0" },
+    });
+    checks.espnApi = res.ok ? "OK" : `HTTP ${res.status}`;
+  } catch (e) {
+    checks.espnApi = `FAIL: ${String(e)}`;
+  }
+
+  try {
+    const testId = SEASON_DIVISION_IDS["d1"];
+    const res = await fetch(`https://stats.ncaa.org/season_divisions/${testId}/livestream_scoreboards`, {
+      headers: { "User-Agent": "Mozilla/5.0", Accept: "text/html" },
+    });
+    checks.statsNcaa = res.ok ? "OK" : `HTTP ${res.status} — Season division ID ${testId} may be outdated!`;
+  } catch (e) {
+    checks.statsNcaa = `FAIL: ${String(e)}`;
+  }
+
+  const allOk = Object.values(checks).every(v => v === "OK");
+
+  return c.json({
+    status: allOk ? "healthy" : "degraded",
+    checks,
+    seasonDivisionIds: SEASON_DIVISION_IDS,
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -491,20 +817,6 @@ function countFaceoffsFromPBP(pbpData: any): { homeFOWon: number; awayFOWon: num
   const homeFO = homeTeamId ? (teamWins[homeTeamId] || 0) : 0;
   const awayFO = awayTeamId ? (teamWins[awayTeamId] || 0) : 0;
   return { homeFOWon: homeFO, awayFOWon: awayFO, total };
-}
-
-interface FaceoffTeamData {
-  teamName: string;
-  faceoffsWon: number;
-  faceoffsLost: number;
-}
-
-interface FaceoffPlayerData {
-  name: string;
-  team: string;
-  faceoffsWon: number;
-  faceoffsLost: number;
-  groundBalls: number;
 }
 
 function parseFaceoffFromBoxscore(html: string): {

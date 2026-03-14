@@ -16,8 +16,12 @@ nonisolated struct BackendScrapedGame: Codable, Sendable {
     let homeRecord: String
     let gameState: String
     let contestId: String
-    let awayLinescores: [String]
-    let homeLinescores: [String]
+    let gameId: String?
+    let awayLinescores: [String]?
+    let homeLinescores: [String]?
+    let startTime: String?
+    let espnGameId: String?
+    let statusDetail: String?
 }
 
 nonisolated struct BackendBoxscoreResponse: Codable, Sendable {
@@ -108,8 +112,41 @@ nonisolated class BackendScoreService: Sendable {
 
         let decoded = try JSONDecoder().decode(BackendScoreboardResponse.self, from: data)
         return decoded.games.map { game in
-            GameMatchup(
-                id: "ncaa-stats-\(game.contestId.isEmpty ? "\(game.awayTeam)-\(game.homeTeam)" : game.contestId)",
+            let gameIdentifier = !game.contestId.isEmpty ? game.contestId : (game.gameId ?? "\(game.awayTeam)-\(game.homeTeam)")
+            let detail = game.statusDetail ?? ""
+            let displayStartTime: String
+            if game.gameState == "pre" {
+                if !detail.isEmpty {
+                    displayStartTime = detail
+                } else if let st = game.startTime, !st.isEmpty {
+                    displayStartTime = Self.formatISO8601StartTime(st)
+                } else {
+                    displayStartTime = "TBA"
+                }
+            } else {
+                displayStartTime = ""
+            }
+
+            let currentPeriod: String
+            let contestClock: String
+            if game.gameState == "live" && !detail.isEmpty {
+                let parts = detail.components(separatedBy: " - ")
+                currentPeriod = parts.first ?? ""
+                contestClock = parts.count > 1 ? parts[1] : ""
+            } else {
+                currentPeriod = ""
+                contestClock = ""
+            }
+
+            let finalMessage: String
+            if game.gameState == "final" {
+                finalMessage = !detail.isEmpty ? detail : "FINAL"
+            } else {
+                finalMessage = ""
+            }
+
+            return GameMatchup(
+                id: "ncaa-stats-\(gameIdentifier)",
                 homeTeam: game.homeTeam,
                 awayTeam: game.awayTeam,
                 homeScore: game.homeScore,
@@ -121,20 +158,20 @@ nonisolated class BackendScoreService: Sendable {
                 homeRank: "",
                 awayRank: "",
                 gameState: game.gameState,
-                startTime: "",
-                currentPeriod: "",
-                contestClock: "",
-                finalMessage: game.gameState == "final" ? "FINAL" : "",
+                startTime: displayStartTime,
+                currentPeriod: currentPeriod,
+                contestClock: contestClock,
+                finalMessage: finalMessage,
                 homeConference: "",
                 awayConference: "",
                 homeFaceoffsWon: 0,
                 awayFaceoffsWon: 0,
                 totalFaceoffs: 0,
-                ncaaGameID: nil,
+                ncaaGameID: game.gameId,
                 ncaaHomeIsESPNHome: nil,
                 backendContestId: game.contestId.isEmpty ? nil : game.contestId,
-                homeLinescores: game.homeLinescores.isEmpty ? nil : game.homeLinescores,
-                awayLinescores: game.awayLinescores.isEmpty ? nil : game.awayLinescores
+                homeLinescores: (game.homeLinescores ?? []).isEmpty ? nil : game.homeLinescores,
+                awayLinescores: (game.awayLinescores ?? []).isEmpty ? nil : game.awayLinescores
             )
         }
     }
@@ -221,6 +258,21 @@ nonisolated class BackendScoreService: Sendable {
 
         guard decoded.hasFaceoffData else { return (0, 0, 0) }
         return (decoded.faceoffs.homeFOWon, decoded.faceoffs.awayFOWon, decoded.faceoffs.total)
+    }
+
+    private static func formatISO8601StartTime(_ dateString: String) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = formatter.date(from: dateString)
+        if date == nil {
+            formatter.formatOptions = [.withInternetDateTime]
+            date = formatter.date(from: dateString)
+        }
+        guard let date else { return "TBA" }
+        let display = DateFormatter()
+        display.dateFormat = "h:mm a"
+        display.timeZone = .current
+        return display.string(from: date)
     }
 
     func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {
