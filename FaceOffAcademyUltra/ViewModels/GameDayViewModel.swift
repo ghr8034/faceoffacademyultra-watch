@@ -638,6 +638,12 @@ class GameDayViewModel {
         let teams = boxscore.teams ?? []
         let teamBoxscoreData = boxscore.teamBoxscore ?? []
 
+        guard !teamBoxscoreData.isEmpty else {
+            print("[GameDay] ⚠️ loadFullBoxscore: Empty boxscore data for NCAA ID \(ncaaId) (NCAA may be delayed)")
+            isLoadingBoxscore = false
+            return
+        }
+
         if !game.homeTeam.isEmpty && !game.awayTeam.isEmpty && !teams.isEmpty {
             let teamNames = teams.map { $0.nameShort.lowercased() }
             let homeMatch = teamNames.contains { fuzzyBoxscoreMatch($0, game.homeTeam.lowercased()) }
@@ -730,6 +736,40 @@ class GameDayViewModel {
         }
 
         displays.sort { !$0.isHome && $1.isHome }
+
+        let hasFOData = displays.contains { ($0.teamLevelStats?.faceoffsWon ?? 0) > 0 }
+        if !hasFOData && (game.isLive || game.isFinal) {
+            let foStats = await service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
+            if foStats.total > 0 {
+                let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                for i in displays.indices {
+                    let isDisplayHome = displays[i].isHome
+                    let foWon: Int
+                    let foLost: Int
+                    if isDisplayHome {
+                        foWon = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                        foLost = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                    } else {
+                        foWon = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+                        foLost = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                    }
+                    let existing = displays[i].teamLevelStats
+                    displays[i].teamLevelStats = TeamLevelStats(
+                        goals: existing?.goals,
+                        shots: existing?.shots,
+                        shotsOnGoal: existing?.shotsOnGoal,
+                        groundBalls: existing?.groundBalls,
+                        turnovers: existing?.turnovers,
+                        saves: existing?.saves,
+                        faceoffsWon: foWon,
+                        faceoffsLost: foLost,
+                        clears: existing?.clears,
+                        clearAttempts: existing?.clearAttempts
+                    )
+                }
+            }
+        }
+
         teamBoxscores = displays
         isLoadingBoxscore = false
     }

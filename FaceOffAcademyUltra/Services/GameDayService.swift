@@ -392,40 +392,6 @@ nonisolated class GameDayService: Sendable {
     }
 
     func fetchTeamFaceoffStatsFromAPI(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
-        if let teamStats = try? await fetchTeamStats(gameID: gameID) {
-            let teams = teamStats.teams ?? []
-            let boxscores = teamStats.teamBoxscore ?? []
-
-            let teamsMatch = expectedHome.isEmpty || expectedAway.isEmpty || teams.isEmpty || teamStatsTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway)
-
-            if teamsMatch {
-                var homeTeamId: Int?
-                var awayTeamId: Int?
-                for team in teams {
-                    if team.isHome {
-                        homeTeamId = Int(team.teamId)
-                    } else {
-                        awayTeamId = Int(team.teamId)
-                    }
-                }
-
-                var homeFOWon = 0
-                var awayFOWon = 0
-                for bs in boxscores {
-                    let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
-                    if bs.teamId == homeTeamId {
-                        homeFOWon = won
-                    } else if bs.teamId == awayTeamId {
-                        awayFOWon = won
-                    }
-                }
-
-                if homeFOWon + awayFOWon > 0 {
-                    return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
-                }
-            }
-        }
-
         let boxscoreResult = await fetchFaceoffStatsFromBoxscore(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
         if boxscoreResult.total > 0 {
             return boxscoreResult
