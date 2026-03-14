@@ -81,7 +81,7 @@ nonisolated class GameDayService: Sendable {
         for attempt in 0...retries {
             do {
                 if attempt > 0 {
-                    try await Task.sleep(for: .milliseconds(500 * attempt))
+                    try await Task.sleep(for: .milliseconds(800 * attempt))
                 }
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 15

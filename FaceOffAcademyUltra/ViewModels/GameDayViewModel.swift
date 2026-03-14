@@ -1117,73 +1117,86 @@ class GameDayViewModel {
         }
         guard !eligibleGames.isEmpty else { return games }
 
-        let updated = await withTaskGroup(of: GameMatchup.self) { group in
-            for game in eligibleGames {
-                group.addTask {
-                    let ncaaId = game.ncaaGameID ?? ""
-                    let contestId = game.backendContestId
-                    var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+        let maxConcurrent = 4
+        var allUpdated: [GameMatchup] = []
 
-                    if !ncaaId.isEmpty && self.backendService.isAvailable {
-                        let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
-                        if combinedStats.total > 0 {
-                            foStats = combinedStats
+        for batchStart in stride(from: 0, to: eligibleGames.count, by: maxConcurrent) {
+            let batchEnd = min(batchStart + maxConcurrent, eligibleGames.count)
+            let batch = Array(eligibleGames[batchStart..<batchEnd])
+
+            if batchStart > 0 {
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+
+            let batchResults = await withTaskGroup(of: GameMatchup.self) { group in
+                for game in batch {
+                    group.addTask {
+                        let ncaaId = game.ncaaGameID ?? ""
+                        let contestId = game.backendContestId
+                        var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
+
+                        if !ncaaId.isEmpty && self.backendService.isAvailable {
+                            let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
+                            if combinedStats.total > 0 {
+                                foStats = combinedStats
+                            }
                         }
+
+                        if foStats.total == 0 && !ncaaId.isEmpty {
+                            foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
+                        }
+
+                        if foStats.total == 0, let contestId, !contestId.isEmpty {
+                            foStats = await self.backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
+                        }
+
+                        guard foStats.total > 0 else { return game }
+
+                        let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
+                        let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
+                        let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
+
+                        return GameMatchup(
+                            id: game.id,
+                            homeTeam: game.homeTeam,
+                            awayTeam: game.awayTeam,
+                            homeScore: game.homeScore,
+                            awayScore: game.awayScore,
+                            homeColor: game.homeColor,
+                            awayColor: game.awayColor,
+                            homeRecord: game.homeRecord,
+                            awayRecord: game.awayRecord,
+                            homeRank: game.homeRank,
+                            awayRank: game.awayRank,
+                            gameState: game.gameState,
+                            startTime: game.startTime,
+                            currentPeriod: game.currentPeriod,
+                            contestClock: game.contestClock,
+                            finalMessage: game.finalMessage,
+                            homeConference: game.homeConference,
+                            awayConference: game.awayConference,
+                            homeFaceoffsWon: homeFO,
+                            awayFaceoffsWon: awayFO,
+                            totalFaceoffs: foStats.total,
+                            ncaaGameID: game.ncaaGameID,
+                            ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
+                            backendContestId: game.backendContestId,
+                            homeLinescores: game.homeLinescores,
+                            awayLinescores: game.awayLinescores
+                        )
                     }
-
-                    if foStats.total == 0 && !ncaaId.isEmpty {
-                        foStats = await self.service.fetchTeamFaceoffStatsFromAPI(gameID: ncaaId, expectedHome: game.homeTeam, expectedAway: game.awayTeam)
-                    }
-
-                    if foStats.total == 0, let contestId, !contestId.isEmpty {
-                        foStats = await self.backendService.fetchFaceoffStats(contestId: contestId, homeTeam: game.homeTeam, awayTeam: game.awayTeam)
-                    }
-
-                    guard foStats.total > 0 else { return game }
-
-                    let homeIsNCAAHome = game.ncaaHomeIsESPNHome ?? true
-                    let homeFO = homeIsNCAAHome ? foStats.homeFOWon : foStats.awayFOWon
-                    let awayFO = homeIsNCAAHome ? foStats.awayFOWon : foStats.homeFOWon
-
-                    return GameMatchup(
-                        id: game.id,
-                        homeTeam: game.homeTeam,
-                        awayTeam: game.awayTeam,
-                        homeScore: game.homeScore,
-                        awayScore: game.awayScore,
-                        homeColor: game.homeColor,
-                        awayColor: game.awayColor,
-                        homeRecord: game.homeRecord,
-                        awayRecord: game.awayRecord,
-                        homeRank: game.homeRank,
-                        awayRank: game.awayRank,
-                        gameState: game.gameState,
-                        startTime: game.startTime,
-                        currentPeriod: game.currentPeriod,
-                        contestClock: game.contestClock,
-                        finalMessage: game.finalMessage,
-                        homeConference: game.homeConference,
-                        awayConference: game.awayConference,
-                        homeFaceoffsWon: homeFO,
-                        awayFaceoffsWon: awayFO,
-                        totalFaceoffs: foStats.total,
-                        ncaaGameID: game.ncaaGameID,
-                        ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
-                        backendContestId: game.backendContestId,
-                        homeLinescores: game.homeLinescores,
-                        awayLinescores: game.awayLinescores
-                    )
                 }
+                var results: [GameMatchup] = []
+                for await result in group {
+                    results.append(result)
+                }
+                return results
             }
-            var results: [GameMatchup] = []
-            for await result in group {
-                results.append(result)
-            }
-            return results
+            allUpdated.append(contentsOf: batchResults)
         }
 
         var mutable = games
-        for updatedGame in updated {
+        for updatedGame in allUpdated {
             if let idx = mutable.firstIndex(where: { $0.id == updatedGame.id }) {
                 mutable[idx] = updatedGame
             }
