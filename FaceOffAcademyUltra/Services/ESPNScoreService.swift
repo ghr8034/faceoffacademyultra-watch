@@ -68,10 +68,11 @@ nonisolated struct ESPNStatusType: Codable, Sendable {
 nonisolated class ESPNScoreService: Sendable {
     private let baseURL = "https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse/scoreboard"
     private let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        config.urlCache = nil
+        let config = URLSessionConfiguration.default
+        config.requestCachePolicy = .reloadRevalidatingCacheData
         config.timeoutIntervalForRequest = 15
+        let cache = URLCache(memoryCapacity: 2 * 1024 * 1024, diskCapacity: 0)
+        config.urlCache = cache
         return URLSession(configuration: config)
     }()
 
@@ -80,16 +81,13 @@ nonisolated class ESPNScoreService: Sendable {
         formatter.dateFormat = "yyyyMMdd"
         formatter.timeZone = TimeZone(identifier: "America/New_York")
         let dateStr = formatter.string(from: date ?? Date())
-        let cacheBust = Int(Date().timeIntervalSince1970)
-        let urlString = "\(baseURL)?dates=\(dateStr)&limit=100&_cb=\(cacheBust)"
+        let urlString = "\(baseURL)?dates=\(dateStr)&limit=100"
 
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
-        request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+        request.cachePolicy = .reloadRevalidatingCacheData
 
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {

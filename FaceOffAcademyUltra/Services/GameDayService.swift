@@ -25,10 +25,11 @@ nonisolated enum NCAADivision: String, CaseIterable, Sendable {
 nonisolated class GameDayService: Sendable {
     private let baseURL = "https://ncaa-api.henrygd.me"
     private let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        config.urlCache = nil
+        let config = URLSessionConfiguration.default
+        config.requestCachePolicy = .reloadRevalidatingCacheData
         config.timeoutIntervalForRequest = 15
+        let cache = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 0)
+        config.urlCache = cache
         return URLSession(configuration: config)
     }()
 
@@ -82,18 +83,9 @@ nonisolated class GameDayService: Sendable {
                 if attempt > 0 {
                     try await Task.sleep(for: .milliseconds(500 * attempt))
                 }
-                var cacheBustURL = url
-                if var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-                    var items = components.queryItems ?? []
-                    items.append(URLQueryItem(name: "_cb", value: String(Int(Date().timeIntervalSince1970))))
-                    components.queryItems = items
-                    cacheBustURL = components.url ?? url
-                }
-                var request = URLRequest(url: cacheBustURL)
+                var request = URLRequest(url: url)
                 request.timeoutInterval = 15
-                request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-                request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
-                request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+                request.cachePolicy = .reloadRevalidatingCacheData
                 let (data, response) = try await session.data(for: request)
                 if let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode >= 500 {
                     lastError = URLError(.badServerResponse)
