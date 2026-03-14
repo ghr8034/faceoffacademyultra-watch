@@ -161,19 +161,24 @@ class GameDayViewModel {
             lastRefreshError = nil
         }
 
+        let shouldFetchStats = refreshCycleCount % 2 == 0
         let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
 
         if let game = selectedGame, (game.isLive || game.isFinal) {
-            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
-            async let boxscoreTask: Void = loadFullBoxscore(for: game)
-            async let liveStatsTask: Void = {
-                if hasActiveOrMissing {
-                    await refreshLiveFaceoffStats()
-                    await syncSelectedGame()
-                }
-            }()
-            _ = await (faceoffTask, boxscoreTask, liveStatsTask)
-        } else if hasActiveOrMissing {
+            if shouldFetchStats {
+                async let faceoffTask: Void = loadFaceoffPlayers(for: game)
+                async let boxscoreTask: Void = loadFullBoxscore(for: game)
+                async let liveStatsTask: Void = {
+                    if hasActiveOrMissing {
+                        await refreshLiveFaceoffStats()
+                        await syncSelectedGame()
+                    }
+                }()
+                _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+            } else {
+                syncSelectedGame()
+            }
+        } else if hasActiveOrMissing && shouldFetchStats {
             await refreshLiveFaceoffStats()
             syncSelectedGame()
         }

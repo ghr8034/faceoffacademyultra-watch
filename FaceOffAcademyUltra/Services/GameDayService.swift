@@ -24,6 +24,13 @@ nonisolated enum NCAADivision: String, CaseIterable, Sendable {
 
 nonisolated class GameDayService: Sendable {
     private let baseURL = "https://ncaa-api.henrygd.me"
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
 
     private func detailTeamsMatch(detailTeams: [ContestTeam], expectedHome: String, expectedAway: String) -> Bool {
         guard detailTeams.count >= 2 else { return false }
@@ -75,10 +82,19 @@ nonisolated class GameDayService: Sendable {
                 if attempt > 0 {
                     try await Task.sleep(for: .milliseconds(500 * attempt))
                 }
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 20
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                let (data, response) = try await URLSession.shared.data(for: request)
+                var cacheBustURL = url
+                if var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                    var items = components.queryItems ?? []
+                    items.append(URLQueryItem(name: "_cb", value: String(Int(Date().timeIntervalSince1970))))
+                    components.queryItems = items
+                    cacheBustURL = components.url ?? url
+                }
+                var request = URLRequest(url: cacheBustURL)
+                request.timeoutInterval = 15
+                request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+                request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
+                request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+                let (data, response) = try await session.data(for: request)
                 if let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode >= 500 {
                     lastError = URLError(.badServerResponse)
                     continue

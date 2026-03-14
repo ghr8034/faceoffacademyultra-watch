@@ -62,21 +62,31 @@ nonisolated struct ESPNStatusType: Codable, Sendable {
 
 nonisolated class ESPNScoreService: Sendable {
     private let baseURL = "https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse/scoreboard"
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
 
     func fetchScoreboard(for date: Date? = nil) async throws -> [GameMatchup] {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd"
         formatter.timeZone = TimeZone(identifier: "America/New_York")
         let dateStr = formatter.string(from: date ?? Date())
-        let urlString = "\(baseURL)?dates=\(dateStr)&limit=100"
+        let cacheBust = Int(Date().timeIntervalSince1970)
+        let urlString = "\(baseURL)?dates=\(dateStr)&limit=100&_cb=\(cacheBust)"
 
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
 
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue("no-cache", forHTTPHeaderField: "Pragma")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw URLError(.badServerResponse)
         }

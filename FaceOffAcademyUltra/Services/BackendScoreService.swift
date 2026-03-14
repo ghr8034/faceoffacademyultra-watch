@@ -70,6 +70,13 @@ nonisolated class BackendScoreService: Sendable {
         }
         return ""
     }()
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
 
     var isAvailable: Bool {
         !baseURL.isEmpty
@@ -86,13 +93,16 @@ nonisolated class BackendScoreService: Sendable {
             urlString += "?date=\(formatter.string(from: date))"
         }
 
-        guard let url = URL(string: urlString) else { return [] }
+        let cacheBust = Int(Date().timeIntervalSince1970)
+        let separator = urlString.contains("?") ? "&" : "?"
+        guard let finalURL = URL(string: "\(urlString)\(separator)_cb=\(cacheBust)") else { return [] }
 
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: finalURL)
         request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             return []
         }
@@ -134,12 +144,15 @@ nonisolated class BackendScoreService: Sendable {
         guard isAvailable, !contestId.isEmpty else { return (0, 0, 0) }
 
         let urlString = "\(baseURL)/boxscore/\(contestId)"
-        guard let url = URL(string: urlString) else { return (0, 0, 0) }
+        let cacheBust = Int(Date().timeIntervalSince1970)
+        guard let url = URL(string: "\(urlString)?_cb=\(cacheBust)") else { return (0, 0, 0) }
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
               let decoded = try? JSONDecoder().decode(BackendBoxscoreResponse.self, from: data) else {
             return (0, 0, 0)
@@ -192,18 +205,22 @@ nonisolated class BackendScoreService: Sendable {
     func fetchCombinedFaceoffStats(gameId: String, contestId: String?) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard isAvailable, !gameId.isEmpty else { return (0, 0, 0) }
 
+        let cacheBust = Int(Date().timeIntervalSince1970)
         var urlString = "\(baseURL)/faceoff-stats/\(gameId)"
         if let contestId, !contestId.isEmpty {
-            urlString += "?contestId=\(contestId)"
+            urlString += "?contestId=\(contestId)&_cb=\(cacheBust)"
+        } else {
+            urlString += "?_cb=\(cacheBust)"
         }
 
         guard let url = URL(string: urlString) else { return (0, 0, 0) }
 
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
               let decoded = try? JSONDecoder().decode(BackendCombinedFaceoffResponse.self, from: data) else {
             return (0, 0, 0)
@@ -216,13 +233,16 @@ nonisolated class BackendScoreService: Sendable {
     func fetchFaceoffPlayers(contestId: String) async -> [FaceoffPlayer] {
         guard isAvailable, !contestId.isEmpty else { return [] }
 
-        let urlString = "\(baseURL)/boxscore/\(contestId)"
+        let cacheBust = Int(Date().timeIntervalSince1970)
+        let urlString = "\(baseURL)/boxscore/\(contestId)?_cb=\(cacheBust)"
         guard let url = URL(string: urlString) else { return [] }
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
 
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
               let decoded = try? JSONDecoder().decode(BackendBoxscoreResponse.self, from: data) else {
             return []
