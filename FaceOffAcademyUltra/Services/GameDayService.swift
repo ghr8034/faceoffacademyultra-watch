@@ -325,9 +325,10 @@ nonisolated class GameDayService: Sendable {
         }
 
         let finalMsg = state == "final" ? (game.finalMessage.isEmpty ? "FINAL" : game.finalMessage) : ""
+        let effectiveID = game.contestID ?? game.gameID
 
         return GameMatchup(
-            id: game.gameID,
+            id: effectiveID,
             homeTeam: game.home.names.short,
             awayTeam: game.away.names.short,
             homeScore: game.home.score,
@@ -348,7 +349,7 @@ nonisolated class GameDayService: Sendable {
             homeFaceoffsWon: 0,
             awayFaceoffsWon: 0,
             totalFaceoffs: 0,
-            ncaaGameID: game.gameID
+            ncaaGameID: effectiveID
         )
     }
 
@@ -493,7 +494,9 @@ nonisolated class GameDayService: Sendable {
         var ncaaHomeLinescores: [String]?
         var ncaaAwayLinescores: [String]?
 
-        if let detail = try? await fetchGameDetail(gameID: game.gameID),
+        let effectiveID = game.contestID ?? game.gameID
+
+        if let detail = try? await fetchGameDetail(gameID: effectiveID),
            detailTeamsMatch(detailTeams: detail.teams ?? [], expectedHome: game.home.names.short, expectedAway: game.away.names.short) {
             for team in (detail.teams ?? []) {
                 let color = colorFromHex(team.color ?? "#888888")
@@ -547,14 +550,14 @@ nonisolated class GameDayService: Sendable {
         var totalFO = 0
 
         if includeFaceoffs && (detailGameState == "live" || detailGameState == "final") {
-            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID, expectedHome: game.home.names.short, expectedAway: game.away.names.short)
+            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: effectiveID, expectedHome: game.home.names.short, expectedAway: game.away.names.short)
             homeFOWon = foStats.homeFOWon
             awayFOWon = foStats.awayFOWon
             totalFO = foStats.total
         }
 
         return GameMatchup(
-            id: game.gameID,
+            id: effectiveID,
             homeTeam: game.home.names.short,
             awayTeam: game.away.names.short,
             homeScore: detailHomeScore,
@@ -575,7 +578,7 @@ nonisolated class GameDayService: Sendable {
             homeFaceoffsWon: homeFOWon,
             awayFaceoffsWon: awayFOWon,
             totalFaceoffs: totalFO,
-            ncaaGameID: game.gameID,
+            ncaaGameID: effectiveID,
             homeLinescores: ncaaHomeLinescores?.isEmpty == false ? ncaaHomeLinescores : nil,
             awayLinescores: ncaaAwayLinescores?.isEmpty == false ? ncaaAwayLinescores : nil
         )

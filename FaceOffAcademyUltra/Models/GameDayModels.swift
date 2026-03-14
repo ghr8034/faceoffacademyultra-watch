@@ -9,7 +9,7 @@ nonisolated struct GameWrapper: Codable, Sendable {
 }
 
 nonisolated struct ScoreboardGame: Codable, Sendable, Identifiable {
-    var id: String { gameID }
+    var id: String { contestID ?? gameID }
     let gameID: String
     let away: ScoreboardTeam
     let home: ScoreboardTeam
@@ -20,6 +20,16 @@ nonisolated struct ScoreboardGame: Codable, Sendable, Identifiable {
     let currentPeriod: String
     let contestClock: String
     let finalMessage: String
+    let url: String?
+
+    var contestID: String? {
+        guard let url, !url.isEmpty else { return nil }
+        let parts = url.split(separator: "/")
+        if let last = parts.last, let _ = Int(last) {
+            return String(last)
+        }
+        return nil
+    }
 }
 
 nonisolated struct ScoreboardTeam: Codable, Sendable {

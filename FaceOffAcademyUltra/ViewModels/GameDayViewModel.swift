@@ -559,7 +559,7 @@ class GameDayViewModel {
         )
         for ncaaGame in ncaaGames {
             let ncaaMatchup = GameMatchup(
-                id: ncaaGame.gameID, homeTeam: ncaaGame.home.names.short, awayTeam: ncaaGame.away.names.short,
+                id: ncaaGame.contestID ?? ncaaGame.gameID, homeTeam: ncaaGame.home.names.short, awayTeam: ncaaGame.away.names.short,
                 homeScore: "", awayScore: "", homeColor: .gray, awayColor: .gray,
                 homeRecord: "", awayRecord: "", homeRank: "", awayRank: "",
                 gameState: "", startTime: "", currentPeriod: "", contestClock: "",
@@ -567,7 +567,7 @@ class GameDayViewModel {
                 homeFaceoffsWon: 0, awayFaceoffsWon: 0, totalFaceoffs: 0
             )
             if matchTeamNames(target, ncaaMatchup) {
-                return ncaaGame.gameID
+                return ncaaGame.contestID ?? ncaaGame.gameID
             }
         }
         return nil
