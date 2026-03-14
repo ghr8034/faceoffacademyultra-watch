@@ -23,6 +23,11 @@ nonisolated struct ESPNCompetitor: Codable, Sendable {
     let team: ESPNTeam?
     let curatedRank: ESPNCuratedRank?
     let records: [ESPNRecord]?
+    let linescores: [ESPNLinescore]?
+}
+
+nonisolated struct ESPNLinescore: Codable, Sendable {
+    let value: Double?
 }
 
 nonisolated struct ESPNTeam: Codable, Sendable {
@@ -143,6 +148,9 @@ nonisolated class ESPNScoreService: Sendable {
             displayStartTime = startTime
         }
 
+        let homeLinescores = home.linescores?.compactMap { $0.value }.map { String(Int($0)) }
+        let awayLinescores = away.linescores?.compactMap { $0.value }.map { String(Int($0)) }
+
         return GameMatchup(
             id: event.id,
             homeTeam: home.team?.shortDisplayName ?? home.team?.abbreviation ?? "???",
@@ -164,7 +172,9 @@ nonisolated class ESPNScoreService: Sendable {
             awayConference: "",
             homeFaceoffsWon: 0,
             awayFaceoffsWon: 0,
-            totalFaceoffs: 0
+            totalFaceoffs: 0,
+            homeLinescores: homeLinescores?.isEmpty == false ? homeLinescores : nil,
+            awayLinescores: awayLinescores?.isEmpty == false ? awayLinescores : nil
         )
     }
 

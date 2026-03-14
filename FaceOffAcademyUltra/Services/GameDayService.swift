@@ -532,6 +532,9 @@ nonisolated class GameDayService: Sendable {
         var detailFinalMsg = game.finalMessage
         var detailStartTime = game.startTime
 
+        var ncaaHomeLinescores: [String]?
+        var ncaaAwayLinescores: [String]?
+
         if let detail = try? await fetchGameDetail(gameID: game.gameID),
            detailTeamsMatch(detailTeams: detail.teams ?? [], expectedHome: game.home.names.short, expectedAway: game.away.names.short) {
             for team in (detail.teams ?? []) {
@@ -574,6 +577,11 @@ nonisolated class GameDayService: Sendable {
             if let st = detail.startTime, !st.isEmpty, detailStartTime == "TBA" {
                 detailStartTime = st
             }
+
+            if let ls = detail.linescores, !ls.isEmpty {
+                ncaaHomeLinescores = ls.compactMap { $0.home }.filter { !$0.isEmpty }
+                ncaaAwayLinescores = ls.compactMap { $0.visit }.filter { !$0.isEmpty }
+            }
         }
 
         var homeFOWon = 0
@@ -609,7 +617,9 @@ nonisolated class GameDayService: Sendable {
             homeFaceoffsWon: homeFOWon,
             awayFaceoffsWon: awayFOWon,
             totalFaceoffs: totalFO,
-            ncaaGameID: game.gameID
+            ncaaGameID: game.gameID,
+            homeLinescores: ncaaHomeLinescores?.isEmpty == false ? ncaaHomeLinescores : nil,
+            awayLinescores: ncaaAwayLinescores?.isEmpty == false ? ncaaAwayLinescores : nil
         )
     }
 

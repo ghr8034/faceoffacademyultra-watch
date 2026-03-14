@@ -161,25 +161,23 @@ class GameDayViewModel {
             lastRefreshError = nil
         }
 
-        let shouldFetchStats = refreshCycleCount % 2 == 0
         let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
+        let shouldFetchDetailedStats = refreshCycleCount % 2 == 0
 
         if let game = selectedGame, (game.isLive || game.isFinal) {
-            if shouldFetchStats {
-                async let faceoffTask: Void = loadFaceoffPlayers(for: game)
-                async let boxscoreTask: Void = loadFullBoxscore(for: game)
-                async let liveStatsTask: Void = {
-                    if hasActiveOrMissing {
-                        await refreshLiveFaceoffStats()
-                        await syncSelectedGame()
-                    }
-                }()
-                _ = await (faceoffTask, boxscoreTask, liveStatsTask)
-            } else {
-                syncSelectedGame()
+            async let faceoffTask: Void = loadFaceoffPlayers(for: game)
+            async let boxscoreTask: Void = loadFullBoxscore(for: game)
+            async let liveStatsTask: Void = {
+                if hasActiveOrMissing {
+                    await refreshLiveFaceoffStats()
+                    await syncSelectedGame()
+                }
+            }()
+            _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+        } else if hasActiveOrMissing {
+            if shouldFetchDetailedStats {
+                await refreshLiveFaceoffStats()
             }
-        } else if hasActiveOrMissing && shouldFetchStats {
-            await refreshLiveFaceoffStats()
             syncSelectedGame()
         }
 
@@ -490,11 +488,13 @@ class GameDayViewModel {
         }
 
         guard let ncaaId, !ncaaId.isEmpty else {
+            print("[GameDay] ⚠️ loadFullBoxscore: No NCAA ID found for \(game.homeTeam) vs \(game.awayTeam)")
             isLoadingBoxscore = false
             return
         }
 
         guard let boxscore = try? await service.fetchBoxscore(gameID: ncaaId) else {
+            print("[GameDay] ⚠️ loadFullBoxscore: Failed to fetch boxscore for NCAA ID \(ncaaId)")
             isLoadingBoxscore = false
             return
         }
@@ -507,6 +507,7 @@ class GameDayViewModel {
             let homeMatch = teamNames.contains { fuzzyBoxscoreMatch($0, game.homeTeam.lowercased()) }
             let awayMatch = teamNames.contains { fuzzyBoxscoreMatch($0, game.awayTeam.lowercased()) }
             if !homeMatch && !awayMatch {
+                print("[GameDay] ⚠️ loadFullBoxscore: Team mismatch — boxscore teams: \(teamNames), expected: \(game.homeTeam)/\(game.awayTeam)")
                 isLoadingBoxscore = false
                 return
             }

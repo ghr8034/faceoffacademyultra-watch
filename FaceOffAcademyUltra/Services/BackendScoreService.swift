@@ -62,10 +62,11 @@ nonisolated struct BackendFaceoffPlayer: Codable, Sendable {
 
 nonisolated class BackendScoreService: Sendable {
     private let baseURL: String = {
-        if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
-            return url + "/api/scores"
+        let configURL = Config.RORK_API_BASE_URL
+        if !configURL.isEmpty {
+            return configURL + "/api/scores"
         }
-        if let url = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String, !url.isEmpty {
+        if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
             return url + "/api/scores"
         }
         return ""
