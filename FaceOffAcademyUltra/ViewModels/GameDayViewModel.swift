@@ -326,6 +326,50 @@ class GameDayViewModel {
         refreshTask = nil
     }
 
+    private func preserveFaceoffData(old: [GameMatchup], new: [GameMatchup]) -> [GameMatchup] {
+        guard !old.isEmpty else { return new }
+        var oldFOMap: [String: (Int, Int, Int)] = [:]
+        for game in old where game.totalFaceoffs > 0 {
+            oldFOMap[game.id] = (game.homeFaceoffsWon, game.awayFaceoffsWon, game.totalFaceoffs)
+        }
+        guard !oldFOMap.isEmpty else { return new }
+        var result = new
+        for i in result.indices {
+            let game = result[i]
+            if game.totalFaceoffs == 0, let cached = oldFOMap[game.id] {
+                result[i] = GameMatchup(
+                    id: game.id,
+                    homeTeam: game.homeTeam,
+                    awayTeam: game.awayTeam,
+                    homeScore: game.homeScore,
+                    awayScore: game.awayScore,
+                    homeColor: game.homeColor,
+                    awayColor: game.awayColor,
+                    homeRecord: game.homeRecord,
+                    awayRecord: game.awayRecord,
+                    homeRank: game.homeRank,
+                    awayRank: game.awayRank,
+                    gameState: game.gameState,
+                    startTime: game.startTime,
+                    currentPeriod: game.currentPeriod,
+                    contestClock: game.contestClock,
+                    finalMessage: game.finalMessage,
+                    homeConference: game.homeConference,
+                    awayConference: game.awayConference,
+                    homeFaceoffsWon: cached.0,
+                    awayFaceoffsWon: cached.1,
+                    totalFaceoffs: cached.2,
+                    ncaaGameID: game.ncaaGameID,
+                    ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
+                    backendContestId: game.backendContestId,
+                    homeLinescores: game.homeLinescores,
+                    awayLinescores: game.awayLinescores
+                )
+            }
+        }
+        return result
+    }
+
     private func syncSelectedGame() {
         guard let current = selectedGame else { return }
         if let updated = matchups.first(where: { $0.id == current.id }) {
@@ -412,21 +456,22 @@ class GameDayViewModel {
                 return
             }
 
-            let newFP = scoreFingerprint(for: results)
+            let preserved = preserveFaceoffData(old: oldMatchups, new: results)
+            let newFP = scoreFingerprint(for: preserved)
             let changed = newFP != lastScoreFingerprint
 
             if changed || matchups.isEmpty {
-                matchups = results
+                matchups = preserved
                 lastScoreFingerprint = newFP
                 syncSelectedGame()
-                alertService?.processUpdates(oldGames: oldMatchups, newGames: results)
-                alertService?.cleanupFinishedGames(results)
+                alertService?.processUpdates(oldGames: oldMatchups, newGames: preserved)
+                alertService?.cleanupFinishedGames(preserved)
             }
 
             lastUpdated = Date()
             isLoading = false
-            matchupCache[key] = (matchups: results, timestamp: Date())
-            diskCache.cacheScoreboard(dateKey: key, matchups: results)
+            matchupCache[key] = (matchups: preserved, timestamp: Date())
+            diskCache.cacheScoreboard(dateKey: key, matchups: preserved)
         } catch {
             print("[GameDay] ❌ loadMatchups error: \(error.localizedDescription)")
             if matchups.isEmpty {
