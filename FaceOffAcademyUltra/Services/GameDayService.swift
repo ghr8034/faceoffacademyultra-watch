@@ -393,12 +393,56 @@ nonisolated class GameDayService: Sendable {
     }
 
     func fetchTeamFaceoffStatsFromAPI(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        let teamStatsResult = await fetchFaceoffStatsFromTeamStats(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
+        if teamStatsResult.total > 0 {
+            return teamStatsResult
+        }
+
         let boxscoreResult = await fetchFaceoffStatsFromBoxscore(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
         if boxscoreResult.total > 0 {
             return boxscoreResult
         }
 
         return await fetchFaceoffCountsFromPBP(gameID: gameID, expectedHome: expectedHome, expectedAway: expectedAway)
+    }
+
+    private func fetchFaceoffStatsFromTeamStats(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+        guard let response = try? await fetchTeamStats(gameID: gameID) else { return (0, 0, 0) }
+
+        let teams = response.teams ?? []
+        let teamBoxscores = response.teamBoxscore ?? []
+
+        if !expectedHome.isEmpty && !expectedAway.isEmpty && !teams.isEmpty {
+            if !teamStatsTeamsMatch(teams: teams, expectedHome: expectedHome, expectedAway: expectedAway) {
+                return (0, 0, 0)
+            }
+        }
+
+        var homeTeamId: Int?
+        var awayTeamId: Int?
+        for team in teams {
+            if let tid = Int(team.teamId) {
+                if team.isHome {
+                    homeTeamId = tid
+                } else {
+                    awayTeamId = tid
+                }
+            }
+        }
+
+        var homeFOWon = 0
+        var awayFOWon = 0
+        for bs in teamBoxscores {
+            let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
+            if bs.teamId == homeTeamId {
+                homeFOWon = won
+            } else if bs.teamId == awayTeamId {
+                awayFOWon = won
+            }
+        }
+
+        guard homeFOWon + awayFOWon > 0 else { return (0, 0, 0) }
+        return (homeFOWon, awayFOWon, homeFOWon + awayFOWon)
     }
 
     private func fetchFaceoffStatsFromBoxscore(gameID: String, expectedHome: String = "", expectedAway: String = "") async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
