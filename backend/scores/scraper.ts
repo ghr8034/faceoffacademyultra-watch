@@ -1,6 +1,9 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 
 const app = new Hono();
+
+app.use("*", cors());
 
 const SEASON_DIVISION_IDS: Record<string, number> = {
   d1: 18723,
@@ -190,11 +193,11 @@ async function fetchESPNScoreboard(dateStr?: string): Promise<ESPNGame[]> {
   try {
     let url = `${ESPN_API_BASE}/scoreboard`;
     if (dateStr) {
+      const cleaned = dateStr.replace(/[\/\-]/g, "");
       const parts = dateStr.split("/");
       if (parts.length === 3) {
         url += `?dates=${parts[2]}${parts[0]}${parts[1]}`;
       } else {
-        const cleaned = dateStr.replace(/[\/\-]/g, "");
         url += `?dates=${cleaned}`;
       }
     }
