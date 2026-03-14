@@ -32,6 +32,8 @@ class GameDayViewModel {
     private var lastScoreFingerprint: String = ""
     private var lastFaceoffFingerprint: [String: String] = [:]
     private var lastBoxscoreGameId: String = ""
+    private var lastFullRefreshTime: Date = .distantPast
+    private var lastStatsRefreshTime: Date = .distantPast
 
     init() {
         diskCache.clearOldCache(olderThan: 30)
@@ -99,6 +101,8 @@ class GameDayViewModel {
         lastScoreFingerprint = ""
         lastFaceoffFingerprint.removeAll()
         lastBoxscoreGameId = ""
+        lastFullRefreshTime = .distantPast
+        lastStatsRefreshTime = .distantPast
         Task { await loadMatchups() }
     }
 
@@ -108,6 +112,8 @@ class GameDayViewModel {
         refreshCycleCount = 0
         consecutiveErrors = 0
         lastRefreshError = nil
+        lastFullRefreshTime = .distantPast
+        lastStatsRefreshTime = .distantPast
 
         await loadMatchups()
         if isToday && !hasLiveOrFinalGames {
@@ -121,13 +127,13 @@ class GameDayViewModel {
 
             let interval: Duration
             if hasLive {
-                interval = consecutiveErrors > 2 ? .seconds(15) : .seconds(8)
+                interval = consecutiveErrors > 2 ? .seconds(10) : .seconds(5)
             } else if hasGamesExpectingScores {
-                interval = .seconds(15)
+                interval = .seconds(10)
             } else if hasUpcomingOnly {
                 interval = .seconds(60)
             } else {
-                interval = .seconds(30)
+                interval = .seconds(20)
             }
 
             do {
@@ -154,11 +160,20 @@ class GameDayViewModel {
 
     private func performRefreshCycle() async {
         let cycleStart = Date()
-
+        let hasLive = matchups.contains(where: \.isLive)
         let oldMatchupCount = matchups.count
         let oldFingerprint = lastScoreFingerprint
+        let timeSinceFullRefresh = Date().timeIntervalSince(lastFullRefreshTime)
+        let timeSinceStatsRefresh = Date().timeIntervalSince(lastStatsRefreshTime)
 
-        await loadMatchups(bypassCache: true)
+        let needsFullRefresh = timeSinceFullRefresh > (hasLive ? 20 : 45)
+
+        if hasLive && !needsFullRefresh {
+            await performFastScoreRefresh()
+        } else {
+            await loadMatchups(bypassCache: true)
+            lastFullRefreshTime = Date()
+        }
 
         let newFingerprint = scoreFingerprint(for: matchups)
         let scoresChanged = newFingerprint != oldFingerprint
@@ -182,8 +197,10 @@ class GameDayViewModel {
             lastRefreshError = nil
         }
 
+        let statsInterval: TimeInterval = hasLive ? 15 : 30
+        let shouldFetchDetailedStats = (scoresChanged && timeSinceStatsRefresh > 10) || timeSinceStatsRefresh > statsInterval
+
         let hasActiveOrMissing = matchups.contains { $0.isLive || ($0.isFinal && $0.totalFaceoffs == 0) }
-        let shouldFetchDetailedStats = scoresChanged || refreshCycleCount % 3 == 0
 
         if let game = selectedGame, (game.isLive || game.isFinal) {
             let gameChanged = scoresChanged || lastBoxscoreGameId != game.id
@@ -192,25 +209,109 @@ class GameDayViewModel {
             if gameChanged {
                 async let faceoffTask: Void = loadFaceoffPlayers(for: game)
                 async let boxscoreTask: Void = loadFullBoxscore(for: game)
-                if hasActiveOrMissing {
+                if hasActiveOrMissing && shouldFetchDetailedStats {
                     async let liveStatsTask: Void = refreshLiveFaceoffStats()
                     _ = await (faceoffTask, boxscoreTask, liveStatsTask)
+                    lastStatsRefreshTime = Date()
                     syncSelectedGame()
                 } else {
                     _ = await (faceoffTask, boxscoreTask)
                 }
             } else if hasActiveOrMissing && shouldFetchDetailedStats {
                 await refreshLiveFaceoffStats()
+                lastStatsRefreshTime = Date()
                 syncSelectedGame()
             }
         } else if hasActiveOrMissing && shouldFetchDetailedStats {
             await refreshLiveFaceoffStats()
+            lastStatsRefreshTime = Date()
             syncSelectedGame()
         }
 
         refreshCycleCount += 1
         let elapsed = Date().timeIntervalSince(cycleStart)
-        print("[GameDay] Cycle #\(refreshCycleCount) done in \(String(format: "%.1f", elapsed))s — \(matchups.count) games, live=\(newHasLive), changed=\(scoresChanged)")
+        let mode = (hasLive && !needsFullRefresh) ? "fast" : "full"
+        print("[GameDay] Cycle #\(refreshCycleCount) [\(mode)] done in \(String(format: "%.1f", elapsed))s — \(matchups.count) games, live=\(newHasLive), changed=\(scoresChanged)")
+    }
+
+    private func performFastScoreRefresh() async {
+        do {
+            let espnGames: [GameMatchup]
+            if selectedDivision == .d1 {
+                espnGames = (try? await espnService.fetchScoreboard(for: selectedDate)) ?? []
+            } else {
+                let ncaaLW = (try? await service.fetchMatchups(for: selectedDate, division: selectedDivision, includeFaceoffs: false, lightweight: true)) ?? []
+                espnGames = ncaaLW
+            }
+
+            guard !espnGames.isEmpty else { return }
+
+            var updated = false
+            for freshGame in espnGames {
+                guard let idx = matchups.firstIndex(where: { matchTeamNames($0, freshGame) }) else { continue }
+                let existing = matchups[idx]
+
+                let freshState = freshGame.gameState
+                let freshHomeScore = freshGame.homeScore
+                let freshAwayScore = freshGame.awayScore
+                let freshPeriod = freshGame.currentPeriod
+                let freshClock = freshGame.contestClock
+
+                let scoreChanged = freshHomeScore != existing.homeScore || freshAwayScore != existing.awayScore
+                let stateChanged = freshState != existing.gameState
+                let clockChanged = freshPeriod != existing.currentPeriod || freshClock != existing.contestClock
+
+                guard scoreChanged || stateChanged || clockChanged else { continue }
+
+                let bestState: String
+                let statePriority = ["live": 0, "final": 1, "pre": 2]
+                if (statePriority[freshState] ?? 3) <= (statePriority[existing.gameState] ?? 3) {
+                    bestState = freshState
+                } else {
+                    bestState = existing.gameState
+                }
+
+                let useNewScore = !freshHomeScore.isEmpty && (freshState == "live" || freshState == "final")
+
+                matchups[idx] = GameMatchup(
+                    id: existing.id,
+                    homeTeam: existing.homeTeam,
+                    awayTeam: existing.awayTeam,
+                    homeScore: useNewScore ? freshHomeScore : existing.homeScore,
+                    awayScore: useNewScore ? freshAwayScore : existing.awayScore,
+                    homeColor: existing.homeColor,
+                    awayColor: existing.awayColor,
+                    homeRecord: existing.homeRecord,
+                    awayRecord: existing.awayRecord,
+                    homeRank: existing.homeRank,
+                    awayRank: existing.awayRank,
+                    gameState: bestState,
+                    startTime: existing.startTime,
+                    currentPeriod: freshPeriod.isEmpty ? existing.currentPeriod : freshPeriod,
+                    contestClock: freshClock.isEmpty ? existing.contestClock : freshClock,
+                    finalMessage: bestState == "final" ? (freshGame.finalMessage.isEmpty ? existing.finalMessage : freshGame.finalMessage) : existing.finalMessage,
+                    homeConference: existing.homeConference,
+                    awayConference: existing.awayConference,
+                    homeFaceoffsWon: existing.homeFaceoffsWon,
+                    awayFaceoffsWon: existing.awayFaceoffsWon,
+                    totalFaceoffs: existing.totalFaceoffs,
+                    ncaaGameID: existing.ncaaGameID,
+                    ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
+                    backendContestId: existing.backendContestId,
+                    homeLinescores: freshGame.homeLinescores ?? existing.homeLinescores,
+                    awayLinescores: freshGame.awayLinescores ?? existing.awayLinescores
+                )
+                updated = true
+            }
+
+            if updated {
+                lastUpdated = Date()
+                let key = cacheKey(for: selectedDate, division: selectedDivision)
+                matchupCache[key] = (matchups: matchups, timestamp: Date())
+                let oldGames = matchups
+                alertService?.processUpdates(oldGames: oldGames, newGames: matchups)
+            }
+        }
     }
 
     func startAutoRefresh() {
@@ -783,6 +884,8 @@ class GameDayViewModel {
         lastScoreFingerprint = ""
         lastFaceoffFingerprint.removeAll()
         lastBoxscoreGameId = ""
+        lastFullRefreshTime = .distantPast
+        lastStatsRefreshTime = .distantPast
         Task { await loadMatchups() }
     }
 

@@ -69,10 +69,9 @@ nonisolated class ESPNScoreService: Sendable {
     private let baseURL = "https://site.api.espn.com/apis/site/v2/sports/lacrosse/mens-college-lacrosse/scoreboard"
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
-        config.requestCachePolicy = .reloadRevalidatingCacheData
-        config.timeoutIntervalForRequest = 15
-        let cache = URLCache(memoryCapacity: 2 * 1024 * 1024, diskCapacity: 0)
-        config.urlCache = cache
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.timeoutIntervalForRequest = 10
+        config.urlCache = nil
         return URLSession(configuration: config)
     }()
 
@@ -86,8 +85,8 @@ nonisolated class ESPNScoreService: Sendable {
         guard let url = URL(string: urlString) else { throw URLError(.badURL) }
 
         var request = URLRequest(url: url)
-        request.timeoutInterval = 15
-        request.cachePolicy = .reloadRevalidatingCacheData
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await session.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
