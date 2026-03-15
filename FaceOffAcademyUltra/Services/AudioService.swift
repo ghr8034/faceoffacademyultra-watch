@@ -15,7 +15,7 @@ class AudioService: NSObject {
     var audioPlaybackConfirmed: Bool = false
     private var sessionActivated: Bool = false
     private var isDrillActive: Bool = false
-    private let drillVolume: Float = 3.515625
+    private let drillVolume: Float = 10.0
 
     override init() {
         super.init()
@@ -37,7 +37,7 @@ class AudioService: NSObject {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
-            try session.overrideOutputAudioPort(.none)
+            try session.overrideOutputAudioPort(.speaker)
             sessionActivated = true
         } catch {
             print("[AudioService] Session error: \(error)")
