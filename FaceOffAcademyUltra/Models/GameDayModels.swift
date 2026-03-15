@@ -365,6 +365,27 @@ nonisolated struct GameMatchup: Identifiable, Sendable {
     var homeLinescores: [String]?
     var awayLinescores: [String]?
 
+    func updatingIDs(ncaaGameID: String? = nil, backendContestId: String? = nil) -> GameMatchup {
+        GameMatchup(
+            id: id, homeTeam: homeTeam, awayTeam: awayTeam,
+            homeScore: homeScore, awayScore: awayScore,
+            homeColor: homeColor, awayColor: awayColor,
+            homeRecord: homeRecord, awayRecord: awayRecord,
+            homeRank: homeRank, awayRank: awayRank,
+            gameState: gameState, startTime: startTime,
+            currentPeriod: currentPeriod, contestClock: contestClock,
+            finalMessage: finalMessage,
+            homeConference: homeConference, awayConference: awayConference,
+            homeFaceoffsWon: homeFaceoffsWon, awayFaceoffsWon: awayFaceoffsWon,
+            totalFaceoffs: totalFaceoffs,
+            ncaaGameID: ncaaGameID ?? self.ncaaGameID,
+            ncaaHomeIsESPNHome: ncaaHomeIsESPNHome,
+            backendContestId: backendContestId ?? self.backendContestId,
+            homeLinescores: homeLinescores,
+            awayLinescores: awayLinescores
+        )
+    }
+
     var homeFOPercent: String {
         guard totalFaceoffs > 0 else { return "" }
         let pct = Double(homeFaceoffsWon) / Double(totalFaceoffs) * 100
