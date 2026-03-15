@@ -33,6 +33,7 @@ nonisolated struct BackendBoxscoreResponse: Codable, Sendable {
 nonisolated struct BackendCombinedFaceoffResponse: Codable, Sendable {
     let gameId: String
     let contestId: String?
+    let espnGameId: String?
     let hasFaceoffData: Bool
     let faceoffs: BackendCombinedFaceoffResult
     let fetchedAt: String
@@ -171,7 +172,8 @@ nonisolated class BackendScoreService: Sendable {
                 ncaaHomeIsESPNHome: nil,
                 backendContestId: game.contestId.isEmpty ? nil : game.contestId,
                 homeLinescores: (game.homeLinescores ?? []).isEmpty ? nil : game.homeLinescores,
-                awayLinescores: (game.awayLinescores ?? []).isEmpty ? nil : game.awayLinescores
+                awayLinescores: (game.awayLinescores ?? []).isEmpty ? nil : game.awayLinescores,
+                espnGameId: (game.espnGameId ?? "").isEmpty ? nil : game.espnGameId
             )
         }
     }
@@ -236,12 +238,19 @@ nonisolated class BackendScoreService: Sendable {
         return shared.contains { $0.count >= 3 }
     }
 
-    func fetchCombinedFaceoffStats(gameId: String, contestId: String?) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
+    func fetchCombinedFaceoffStats(gameId: String, contestId: String?, espnGameId: String? = nil) async -> (homeFOWon: Int, awayFOWon: Int, total: Int) {
         guard isAvailable, !gameId.isEmpty else { return (0, 0, 0) }
 
         var urlString = "\(baseURL)/faceoff-stats/\(gameId)"
+        var queryParams: [String] = []
         if let contestId, !contestId.isEmpty {
-            urlString += "?contestId=\(contestId)"
+            queryParams.append("contestId=\(contestId)")
+        }
+        if let espnGameId, !espnGameId.isEmpty {
+            queryParams.append("espnGameId=\(espnGameId)")
+        }
+        if !queryParams.isEmpty {
+            urlString += "?" + queryParams.joined(separator: "&")
         }
 
         guard let url = URL(string: urlString) else { return (0, 0, 0) }

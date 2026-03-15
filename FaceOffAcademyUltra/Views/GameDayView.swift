@@ -1020,6 +1020,10 @@ struct MatchupCard: View {
 
                     if game.totalFaceoffs > 0 {
                         foBar
+                    } else if game.isLive {
+                        foPendingBar(text: "FO data updating...")
+                    } else if game.isFinal {
+                        foPendingBar(text: "Stats pending...")
                     }
                 }
                 .frame(width: 100)
@@ -1115,6 +1119,18 @@ struct MatchupCard: View {
         .padding(.vertical, 3)
         .background(.green.opacity(0.15))
         .clipShape(.capsule)
+    }
+
+    private func foPendingBar(text: String) -> some View {
+        VStack(spacing: 3) {
+            Text("FO")
+                .font(.system(size: 8, weight: .heavy))
+                .foregroundStyle(.white.opacity(0.3))
+            Text(text)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.35))
+        }
+        .padding(.top, 2)
     }
 
     private var foBar: some View {

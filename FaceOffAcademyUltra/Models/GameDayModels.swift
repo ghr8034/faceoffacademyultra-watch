@@ -364,8 +364,9 @@ nonisolated struct GameMatchup: Identifiable, Sendable {
     var backendContestId: String?
     var homeLinescores: [String]?
     var awayLinescores: [String]?
+    var espnGameId: String?
 
-    func updatingIDs(ncaaGameID: String? = nil, backendContestId: String? = nil) -> GameMatchup {
+    func updatingIDs(ncaaGameID: String? = nil, backendContestId: String? = nil, espnGameId: String? = nil) -> GameMatchup {
         GameMatchup(
             id: id, homeTeam: homeTeam, awayTeam: awayTeam,
             homeScore: homeScore, awayScore: awayScore,
@@ -382,7 +383,8 @@ nonisolated struct GameMatchup: Identifiable, Sendable {
             ncaaHomeIsESPNHome: ncaaHomeIsESPNHome,
             backendContestId: backendContestId ?? self.backendContestId,
             homeLinescores: homeLinescores,
-            awayLinescores: awayLinescores
+            awayLinescores: awayLinescores,
+            espnGameId: espnGameId ?? self.espnGameId
         )
     }
 

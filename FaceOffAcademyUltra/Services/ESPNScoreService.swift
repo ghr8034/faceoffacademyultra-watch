@@ -171,7 +171,8 @@ nonisolated class ESPNScoreService: Sendable {
             awayFaceoffsWon: 0,
             totalFaceoffs: 0,
             homeLinescores: homeLinescores?.isEmpty == false ? homeLinescores : nil,
-            awayLinescores: awayLinescores?.isEmpty == false ? awayLinescores : nil
+            awayLinescores: awayLinescores?.isEmpty == false ? awayLinescores : nil,
+            espnGameId: event.id
         )
     }
 

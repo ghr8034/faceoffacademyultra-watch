@@ -301,7 +301,8 @@ class GameDayViewModel {
                     ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
                     backendContestId: existing.backendContestId,
                     homeLinescores: freshGame.homeLinescores ?? existing.homeLinescores,
-                    awayLinescores: freshGame.awayLinescores ?? existing.awayLinescores
+                    awayLinescores: freshGame.awayLinescores ?? existing.awayLinescores,
+                    espnGameId: existing.espnGameId
                 )
                 updated = true
             }
@@ -365,7 +366,8 @@ class GameDayViewModel {
                     ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
                     backendContestId: game.backendContestId,
                     homeLinescores: game.homeLinescores,
-                    awayLinescores: game.awayLinescores
+                    awayLinescores: game.awayLinescores,
+                    espnGameId: game.espnGameId
                 )
             }
         }
@@ -401,7 +403,8 @@ class GameDayViewModel {
                 ncaaHomeIsESPNHome: current.ncaaHomeIsESPNHome ?? updated.ncaaHomeIsESPNHome,
                 backendContestId: current.backendContestId ?? updated.backendContestId,
                 homeLinescores: updated.homeLinescores ?? current.homeLinescores,
-                awayLinescores: updated.awayLinescores ?? current.awayLinescores
+                awayLinescores: updated.awayLinescores ?? current.awayLinescores,
+                espnGameId: current.espnGameId ?? updated.espnGameId
             )
         }
     }
@@ -522,7 +525,7 @@ class GameDayViewModel {
             var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
             if let ncaaId, !ncaaId.isEmpty, backendService.isAvailable {
-                let combinedStats = await backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: game.backendContestId)
+                let combinedStats = await backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: game.backendContestId, espnGameId: game.espnGameId)
                 if combinedStats.total > 0 {
                     foStats = combinedStats
                 }
@@ -580,7 +583,8 @@ class GameDayViewModel {
                         totalFaceoffs: totalFO,
                         ncaaGameID: ncaaId,
                         ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
-                        backendContestId: game.backendContestId
+                        backendContestId: game.backendContestId,
+                        espnGameId: game.espnGameId
                     )
                     selectedGame = matchups[idx]
                 }
@@ -899,7 +903,7 @@ class GameDayViewModel {
                         var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
                         if !ncaaId.isEmpty && self.backendService.isAvailable {
-                            let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
+                            let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId, espnGameId: game.espnGameId)
                             if combinedStats.total > 0 {
                                 foStats = combinedStats
                             }
@@ -965,7 +969,8 @@ class GameDayViewModel {
                     totalFaceoffs: totalFO,
                     ncaaGameID: game.ncaaGameID,
                     ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
-                    backendContestId: game.backendContestId
+                    backendContestId: game.backendContestId,
+                    espnGameId: game.espnGameId
                 )
                 didUpdate = true
             }
@@ -1151,7 +1156,8 @@ class GameDayViewModel {
             ncaaHomeIsESPNHome: !flipped,
             backendContestId: ncaa.backendContestId ?? espn.backendContestId,
             homeLinescores: flipped ? ncaa.awayLinescores ?? espn.awayLinescores : ncaa.homeLinescores ?? espn.homeLinescores,
-            awayLinescores: flipped ? ncaa.homeLinescores ?? espn.homeLinescores : ncaa.awayLinescores ?? espn.awayLinescores
+            awayLinescores: flipped ? ncaa.homeLinescores ?? espn.homeLinescores : ncaa.awayLinescores ?? espn.awayLinescores,
+            espnGameId: espn.espnGameId ?? ncaa.espnGameId
         )
     }
 
@@ -1239,7 +1245,7 @@ class GameDayViewModel {
                         var foStats: (homeFOWon: Int, awayFOWon: Int, total: Int) = (0, 0, 0)
 
                         if !ncaaId.isEmpty && self.backendService.isAvailable {
-                            let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId)
+                            let combinedStats = await self.backendService.fetchCombinedFaceoffStats(gameId: ncaaId, contestId: contestId, espnGameId: game.espnGameId)
                             if combinedStats.total > 0 {
                                 foStats = combinedStats
                             }
@@ -1292,7 +1298,8 @@ class GameDayViewModel {
                             ncaaHomeIsESPNHome: game.ncaaHomeIsESPNHome,
                             backendContestId: game.backendContestId,
                             homeLinescores: game.homeLinescores,
-                            awayLinescores: game.awayLinescores
+                            awayLinescores: game.awayLinescores,
+                            espnGameId: game.espnGameId
                         )
                     }
                 }
@@ -1485,7 +1492,8 @@ class GameDayViewModel {
                         ncaaHomeIsESPNHome: existing.ncaaHomeIsESPNHome,
                         backendContestId: existing.backendContestId ?? backendGame.backendContestId,
                         homeLinescores: existing.homeLinescores ?? backendGame.homeLinescores,
-                        awayLinescores: existing.awayLinescores ?? backendGame.awayLinescores
+                        awayLinescores: existing.awayLinescores ?? backendGame.awayLinescores,
+                        espnGameId: existing.espnGameId ?? backendGame.espnGameId
                     )
                 } else {
                     let resolvedContestId = existing.backendContestId ?? backendGame.backendContestId
