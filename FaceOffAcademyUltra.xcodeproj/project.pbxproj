@@ -555,6 +555,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Add your game schedule to your calendar with reminders";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose photos to include on your stats share card";
