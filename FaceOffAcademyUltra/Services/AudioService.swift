@@ -15,7 +15,7 @@ class AudioService: NSObject {
     var audioPlaybackConfirmed: Bool = false
     private var sessionActivated: Bool = false
     private var isDrillActive: Bool = false
-    private let drillVolume: Float = 9.0
+    private let drillVolume: Float = 6.0
 
     override init() {
         super.init()
