@@ -9,6 +9,7 @@ class GameAlertService {
 
     private var lastKnownScores: [String: (home: Int, away: Int)] = [:]
     private var lastKnownPeriods: [String: String] = [:]
+    private var lastKnownClocks: [String: String] = [:]
     private var notifiedQuarterEnds: [String: Set<String>] = [:]
     private let storageKey = "followedGameIDs"
 
@@ -38,6 +39,7 @@ class GameAlertService {
             followedGameIDs.remove(game.id)
             lastKnownScores.removeValue(forKey: game.id)
             lastKnownPeriods.removeValue(forKey: game.id)
+            lastKnownClocks.removeValue(forKey: game.id)
             notifiedQuarterEnds.removeValue(forKey: game.id)
             Task { await unsubscribeFromBackend(gameId: game.id, pushService: pushService) }
         } else {
@@ -124,6 +126,7 @@ class GameAlertService {
                 followedGameIDs.remove(id)
                 lastKnownScores.removeValue(forKey: id)
                 lastKnownPeriods.removeValue(forKey: id)
+                lastKnownClocks.removeValue(forKey: id)
                 notifiedQuarterEnds.removeValue(forKey: id)
             }
         }
@@ -154,20 +157,36 @@ class GameAlertService {
 
             if newGame.isFinal && !(lastKnownPeriods[newGame.id] == "FINAL") {
                 sendFinalScoreNotification(game: newGame)
-            } else if !newGame.currentPeriod.isEmpty && newGame.currentPeriod != oldPeriod {
-                let endedPeriod = detectQuarterEnd(oldPeriod: oldPeriod, newPeriod: newGame.currentPeriod, clock: newGame.contestClock)
-                if let ended = endedPeriod {
+            } else if newGame.isLive {
+                let oldClock = lastKnownClocks[newGame.id] ?? ""
+                let newClock = newGame.contestClock.trimmingCharacters(in: .whitespaces)
+                let periodChanged = !newGame.currentPeriod.isEmpty && newGame.currentPeriod != oldPeriod && !oldPeriod.isEmpty
+                let clockHitZero = isClockAtZero(newClock) && !isClockAtZero(oldClock) && !newGame.currentPeriod.isEmpty
+
+                if periodChanged {
+                    let endedPeriod = detectQuarterEnd(oldPeriod: oldPeriod, newPeriod: newGame.currentPeriod, clock: newGame.contestClock)
+                    if let ended = endedPeriod {
+                        var notified = notifiedQuarterEnds[newGame.id] ?? []
+                        if !notified.contains(ended) {
+                            notified.insert(ended)
+                            notifiedQuarterEnds[newGame.id] = notified
+                            sendQuarterEndNotification(game: newGame, endedPeriod: ended, score: "\(newAway) - \(newHome)")
+                        }
+                    }
+                } else if clockHitZero {
+                    let currentPeriod = newGame.currentPeriod
                     var notified = notifiedQuarterEnds[newGame.id] ?? []
-                    if !notified.contains(ended) {
-                        notified.insert(ended)
+                    if !notified.contains(currentPeriod) {
+                        notified.insert(currentPeriod)
                         notifiedQuarterEnds[newGame.id] = notified
-                        sendQuarterEndNotification(game: newGame, endedPeriod: ended, score: "\(newAway) - \(newHome)")
+                        sendQuarterEndNotification(game: newGame, endedPeriod: currentPeriod, score: "\(newAway) - \(newHome)")
                     }
                 }
             }
 
             lastKnownScores[newGame.id] = (newHome, newAway)
             lastKnownPeriods[newGame.id] = newGame.isFinal ? "FINAL" : newGame.currentPeriod
+            lastKnownClocks[newGame.id] = newGame.contestClock.trimmingCharacters(in: .whitespaces)
         }
     }
 
@@ -183,6 +202,16 @@ class GameAlertService {
         guard parts.count == 2 else { return true }
         let totalSeconds = parts[0] * 60 + parts[1]
         return totalSeconds <= 300
+    }
+
+    private func isClockAtZero(_ clock: String) -> Bool {
+        let trimmed = clock.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return false }
+        if trimmed == "0:00" || trimmed == "00:00" || trimmed == "0" { return true }
+        let parts = trimmed.split(separator: ":").compactMap { Int($0) }
+        if parts.count == 2 { return parts[0] == 0 && parts[1] == 0 }
+        if parts.count == 1 { return parts[0] == 0 }
+        return false
     }
 
     private func detectQuarterEnd(oldPeriod: String, newPeriod: String, clock: String) -> String? {
