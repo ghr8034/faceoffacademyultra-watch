@@ -4,6 +4,7 @@ struct SignInView: View {
     let authService: AuthService
     var onSignInComplete: () -> Void
     var onSwitchToSignUp: () -> Void
+    var onForgotPassword: () -> Void
 
     @State private var email: String = ""
     @State private var password: String = ""
@@ -30,6 +31,8 @@ struct SignInView: View {
                     }
 
                     signInButton
+
+                    forgotPasswordLink
 
                     signUpLink
                 }
@@ -122,22 +125,36 @@ struct SignInView: View {
 
     private var signInButton: some View {
         Button {
-            authService.errorMessage = nil
-            if authService.signIn(email: email, password: password) {
-                onSignInComplete()
-            }
+            performSignIn()
         } label: {
             HStack(spacing: 8) {
-                Text("Sign In")
-                    .fontWeight(.semibold)
-                Image(systemName: "arrow.right")
-                    .font(.subheadline.bold())
+                if authService.isLoading {
+                    ProgressView()
+                        .tint(.black)
+                } else {
+                    Text("Sign In")
+                        .fontWeight(.semibold)
+                    Image(systemName: "arrow.right")
+                        .font(.subheadline.bold())
+                }
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(FOATheme.gold)
             .clipShape(.capsule)
+        }
+        .disabled(authService.isLoading)
+    }
+
+    private var forgotPasswordLink: some View {
+        Button {
+            authService.errorMessage = nil
+            onForgotPassword()
+        } label: {
+            Text("Forgot Password?")
+                .font(.subheadline)
+                .foregroundStyle(FOATheme.gold)
         }
     }
 
@@ -152,5 +169,14 @@ struct SignInView: View {
             .fontWeight(.semibold)
         }
         .font(.subheadline)
+    }
+
+    private func performSignIn() {
+        authService.errorMessage = nil
+        Task {
+            if await authService.signIn(email: email, password: password) {
+                onSignInComplete()
+            }
+        }
     }
 }

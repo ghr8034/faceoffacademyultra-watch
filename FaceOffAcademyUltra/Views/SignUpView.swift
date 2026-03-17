@@ -226,10 +226,15 @@ struct SignUpView: View {
             handleAction()
         } label: {
             HStack(spacing: 8) {
-                Text(currentStep == 0 ? "Continue" : "Create Account")
-                    .fontWeight(.semibold)
-                Image(systemName: currentStep == 0 ? "arrow.right" : "checkmark")
-                    .font(.subheadline.bold())
+                if authService.isLoading {
+                    ProgressView()
+                        .tint(.black)
+                } else {
+                    Text(currentStep == 0 ? "Continue" : "Create Account")
+                        .fontWeight(.semibold)
+                    Image(systemName: currentStep == 0 ? "arrow.right" : "checkmark")
+                        .font(.subheadline.bold())
+                }
             }
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
@@ -237,6 +242,7 @@ struct SignUpView: View {
             .background(FOATheme.gold)
             .clipShape(.capsule)
         }
+        .disabled(authService.isLoading)
         .sensoryFeedback(.impact(weight: .medium), trigger: currentStep)
     }
 
@@ -299,18 +305,20 @@ struct SignUpView: View {
                 return
             }
 
-            if authService.signUp(email: email, password: password) {
-                var profile = UserProfile()
-                profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
-                profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
-                profile.email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
-                profile.state = selectedState
-                profile.highSchool = highSchool.trimmingCharacters(in: .whitespaces)
-                profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
-                profile.graduationYear = graduationYear
-                storageService.saveProfile(profile)
-                onSignUpComplete()
+            Task {
+                if await authService.signUp(email: email, password: password) {
+                    var profile = UserProfile()
+                    profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
+                    profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
+                    profile.email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
+                    profile.state = selectedState
+                    profile.highSchool = highSchool.trimmingCharacters(in: .whitespaces)
+                    profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
+                    profile.graduationYear = graduationYear
+                    storageService.saveProfile(profile)
+                    onSignUpComplete()
+                }
             }
         }
     }

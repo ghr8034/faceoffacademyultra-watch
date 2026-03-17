@@ -15,6 +15,7 @@ struct FaceOffAcademyCloneApp: App {
                     appDelegate.pushService = pushService
                 }
                 .task {
+                    await authService.restoreSession()
                     await pushService.refreshPermissionStatus()
                 }
         }

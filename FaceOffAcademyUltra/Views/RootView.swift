@@ -7,6 +7,7 @@ struct RootView: View {
     let supabaseService: SupabaseService
     let inAppMessageService: InAppMessageService
     @State private var showSignUp: Bool = true
+    @State private var showForgotPassword: Bool = false
     @State private var wasAuthenticated: Bool = false
     @State private var hasSeenPushOptIn: Bool = UserDefaults.standard.bool(forKey: "hasSeenPushOptIn")
 
@@ -27,6 +28,13 @@ struct RootView: View {
                     withAnimation(.easeInOut(duration: 0.4)) {}
                 }
                 .transition(.opacity)
+            } else if showForgotPassword {
+                ForgotPasswordView(authService: authService) {
+                    withAnimation(.spring(duration: 0.4)) {
+                        showForgotPassword = false
+                    }
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
             } else if showSignUp {
                 SignUpView(
                     authService: authService,
@@ -51,6 +59,11 @@ struct RootView: View {
                         withAnimation(.spring(duration: 0.4)) {
                             showSignUp = true
                         }
+                    },
+                    onForgotPassword: {
+                        withAnimation(.spring(duration: 0.4)) {
+                            showForgotPassword = true
+                        }
                     }
                 )
                 .transition(.move(edge: .leading).combined(with: .opacity))
@@ -58,9 +71,11 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.4), value: authService.isAuthenticated)
         .animation(.easeInOut(duration: 0.4), value: authService.isEmailVerified)
+        .animation(.easeInOut(duration: 0.4), value: showForgotPassword)
         .onChange(of: authService.isAuthenticated) { oldValue, newValue in
             if oldValue && !newValue {
                 showSignUp = false
+                showForgotPassword = false
             }
         }
         .onAppear {
