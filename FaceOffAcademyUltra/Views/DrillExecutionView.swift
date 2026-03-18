@@ -117,16 +117,13 @@ struct DrillExecutionView: View {
                     .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulseAnimation)
 
                 if viewModel.settings.swizzleMode {
-                    Image("SwizzleBackground")
-                        .resizable()
-                        .scaledToFill()
+                    Circle()
+                        .stroke(viewModel.phaseColor.opacity(0.5), lineWidth: 3)
                         .frame(width: 200, height: 200)
-                        .clipShape(Circle())
-                        .overlay(
-                            Circle()
-                                .stroke(viewModel.phaseColor.opacity(0.5), lineWidth: 3)
-                        )
-                        .allowsHitTesting(false)
+
+                    Circle()
+                        .fill(viewModel.phaseColor.opacity(0.15))
+                        .frame(width: 200, height: 200)
                 } else {
                     Circle()
                         .stroke(viewModel.phaseColor.opacity(0.3), lineWidth: 3)
