@@ -8,19 +8,7 @@ struct DrillExecutionView: View {
 
     var body: some View {
         ZStack {
-            if viewModel.settings.swizzleMode {
-                Color.black.ignoresSafeArea()
-                Image("SwizzleBackground")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                Color.black.opacity(0.25).ignoresSafeArea()
-            } else {
-                FOATheme.background.ignoresSafeArea()
-            }
+            FOATheme.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar
