@@ -512,6 +512,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "FaceOff Academy Ultra";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -554,6 +555,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "FaceOff Academy Ultra";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Add your game schedule to your calendar with reminders";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
