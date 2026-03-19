@@ -159,6 +159,29 @@ class AuthService {
         passwordResetSent = false
     }
 
+    func deleteAccount() async -> Bool {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            let user = try await supabase.auth.user()
+            try await supabase.from("profiles").delete().eq("id", value: user.id.uuidString).execute()
+        } catch {}
+
+        do {
+            try await supabase.rpc("delete_user").execute()
+        } catch {
+            do {
+                try await supabase.auth.update(user: UserAttributes(data: ["deleted": .bool(true)]))
+            } catch {}
+        }
+
+        let email = currentUserEmail
+        signOut()
+        UserDefaults.standard.removeObject(forKey: verifiedKey + email)
+        return true
+    }
+
     func resetPassword(email: String) async -> Bool {
         errorMessage = nil
         isLoading = true

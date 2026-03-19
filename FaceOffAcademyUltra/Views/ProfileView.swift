@@ -21,6 +21,8 @@ struct ProfileView: View {
     @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
     @State private var shouldSignOut: Bool = false
+    @State private var showDeleteAccountConfirmation: Bool = false
+    @State private var isDeletingAccount: Bool = false
     @State private var isSaving: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
@@ -71,6 +73,7 @@ struct ProfileView: View {
                         notificationsSection
                         statsSection
                         signOutSection
+                        deleteAccountSection
                     }
                     .padding()
                 }
@@ -133,6 +136,18 @@ struct ProfileView: View {
                 playerPhotoData = profile.photoData
                 while highlightLinks.count < 3 { highlightLinks.append("") }
                 highlightLinks = Array(highlightLinks.prefix(3))
+            }
+            .confirmationDialog("Delete Account", isPresented: $showDeleteAccountConfirmation) {
+                Button("Delete Account", role: .destructive) {
+                    isDeletingAccount = true
+                    Task {
+                        let _ = await authService.deleteAccount()
+                        storageService.saveProfile(UserProfile())
+                        isDeletingAccount = false
+                    }
+                }
+            } message: {
+                Text("This will permanently delete your account. You will need to sign up again to use the app. This action cannot be undone.")
             }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
@@ -401,6 +416,28 @@ struct ProfileView: View {
             .clipShape(.rect(cornerRadius: 12))
         }
         .padding(.top, 8)
+    }
+
+    private var deleteAccountSection: some View {
+        Button {
+            showDeleteAccountConfirmation = true
+        } label: {
+            HStack(spacing: 8) {
+                if isDeletingAccount {
+                    ProgressView()
+                        .tint(.red)
+                } else {
+                    Image(systemName: "trash.fill")
+                }
+                Text(isDeletingAccount ? "Deleting..." : "Delete Account")
+            }
+            .font(.subheadline.bold())
+            .foregroundStyle(.red.opacity(0.7))
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+        }
+        .disabled(isDeletingAccount)
+        .padding(.bottom, 32)
     }
 
     private func sectionHeader(_ title: String) -> some View {
