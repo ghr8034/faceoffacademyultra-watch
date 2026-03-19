@@ -14,10 +14,6 @@ class GameAlertService {
     private let storageKey = "followedGameIDs"
 
     private let baseURL: String = {
-        let configURL = Config.EXPO_PUBLIC_RORK_API_BASE_URL
-        if !configURL.isEmpty {
-            return configURL
-        }
         if let url = ProcessInfo.processInfo.environment["EXPO_PUBLIC_RORK_API_BASE_URL"], !url.isEmpty {
             return url
         }
