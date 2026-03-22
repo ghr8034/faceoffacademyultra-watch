@@ -83,6 +83,10 @@ class AuthService {
                 UserDefaults.standard.set(userEmail, forKey: currentUserKey)
                 UserDefaults.standard.set(verified, forKey: verifiedKey + userEmail)
             case .user(let user):
+                if let identities = user.identities, identities.isEmpty {
+                    errorMessage = "An account with this email already exists. Please sign in instead."
+                    return false
+                }
                 let userEmail = user.email ?? trimmedEmail
                 currentUserEmail = userEmail
                 isAuthenticated = true
@@ -263,17 +267,25 @@ class AuthService {
         let mirrorDesc = String(describing: error).lowercased()
         let combined = message + " " + mirrorDesc
         if combined.contains("rate limit") || combined.contains("rate_limit") || combined.contains("429") || combined.contains("too many requests") {
-            return "Too many sign-up attempts. Please wait a few minutes and try again."
+            return "Too many attempts. Please wait a few minutes and try again."
         } else if combined.contains("invalid login") || combined.contains("invalid credentials") {
             return "Incorrect email or password."
-        } else if combined.contains("already registered") || combined.contains("already exists") {
-            return "An account with this email already exists."
+        } else if combined.contains("already registered") || combined.contains("already exists") || combined.contains("user already registered") {
+            return "An account with this email already exists. Please sign in instead."
         } else if combined.contains("email not confirmed") {
             return "Please verify your email before signing in."
-        } else if combined.contains("network") || combined.contains("connection") || combined.contains("could not connect") {
-            return "Network error. Please check your connection."
-        } else if combined.contains("weak password") || combined.contains("password") && combined.contains("too short") {
+        } else if combined.contains("network") || combined.contains("connection") || combined.contains("could not connect") || combined.contains("urlsessiontask") || combined.contains("timed out") {
+            return "Network error. Please check your internet connection and try again."
+        } else if combined.contains("weak password") || (combined.contains("password") && combined.contains("too short")) {
             return "Password is too weak. Please use at least 6 characters."
+        } else if combined.contains("signup_disabled") || combined.contains("signups not allowed") {
+            return "Sign-ups are currently disabled. Please contact support."
+        } else if combined.contains("email_address_invalid") || combined.contains("invalid email") {
+            return "Please enter a valid email address."
+        }
+        let fallback = error.localizedDescription
+        if !fallback.isEmpty && fallback != "The operation couldn\u{2019}t be completed." {
+            return fallback
         }
         return "Something went wrong. Please try again."
     }
