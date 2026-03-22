@@ -5,7 +5,6 @@ struct EmailVerificationView: View {
     var onVerified: () -> Void
 
     @State private var isChecking: Bool = false
-    @State private var isResending: Bool = false
     @State private var resendCooldown: Int = 0
     @State private var showResendSuccess: Bool = false
 
@@ -27,7 +26,13 @@ struct EmailVerificationView: View {
                         .multilineTextAlignment(.center)
                 }
 
-                verifyButton
+                if showResendSuccess {
+                    Text("Confirmation email sent!")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                }
+
+                checkButton
 
                 resendSection
 
@@ -38,30 +43,27 @@ struct EmailVerificationView: View {
             .padding()
         }
         .preferredColorScheme(.dark)
-        .onAppear {
-            startCooldown()
-        }
     }
 
     private var iconSection: some View {
         ZStack {
             Circle()
                 .fill(FOATheme.gold.opacity(0.15))
-                .frame(width: 120, height: 120)
+                .frame(width: 100, height: 100)
 
             Image(systemName: "envelope.badge.shield.half.filled")
-                .font(.system(size: 48))
+                .font(.system(size: 40))
                 .foregroundStyle(FOATheme.gold)
         }
     }
 
     private var instructionSection: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             Text("Check Your Email")
                 .font(.title2.bold())
                 .foregroundStyle(.white)
 
-            Text("We sent a verification link to")
+            Text("We sent a confirmation link to")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -69,37 +71,31 @@ struct EmailVerificationView: View {
                 .font(.subheadline.bold())
                 .foregroundStyle(FOATheme.gold)
 
-            Text("Tap the link in the email to verify your account, then come back and tap the button below.")
-                .font(.footnote)
+            Text("Tap the link in your email, then come back here and tap the button below.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
                 .padding(.top, 4)
-
-            if showResendSuccess {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                    Text("Verification email resent!")
-                        .foregroundStyle(.green)
-                }
-                .font(.footnote.bold())
-                .transition(.opacity)
-            }
         }
         .multilineTextAlignment(.center)
     }
 
-    private var verifyButton: some View {
+    private var checkButton: some View {
         Button {
-            checkVerification()
+            Task {
+                isChecking = true
+                let confirmed = await authService.checkEmailConfirmed()
+                isChecking = false
+                if confirmed {
+                    onVerified()
+                }
+            }
         } label: {
             HStack(spacing: 8) {
                 if isChecking {
                     ProgressView()
                         .tint(.black)
                 } else {
-                    Text("I've Verified My Email")
+                    Text("I've Confirmed My Email")
                         .fontWeight(.semibold)
                     Image(systemName: "checkmark.circle")
                         .font(.subheadline.bold())
@@ -117,24 +113,24 @@ struct EmailVerificationView: View {
     private var resendSection: some View {
         Group {
             if resendCooldown > 0 {
-                Text("Resend email in \(resendCooldown)s")
+                Text("Resend available in \(resendCooldown)s")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 Button {
-                    resendEmail()
-                } label: {
-                    HStack(spacing: 6) {
-                        if isResending {
-                            ProgressView()
-                                .tint(FOATheme.gold)
+                    Task {
+                        showResendSuccess = false
+                        await authService.resendConfirmation()
+                        if authService.errorMessage == nil {
+                            showResendSuccess = true
                         }
-                        Text("Resend Verification Email")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(FOATheme.gold)
+                        startCooldown()
                     }
+                } label: {
+                    Text("Resend Confirmation Email")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(FOATheme.gold)
                 }
-                .disabled(isResending)
             }
         }
     }
@@ -150,41 +146,8 @@ struct EmailVerificationView: View {
         .padding(.bottom, 16)
     }
 
-    private func checkVerification() {
-        isChecking = true
-        authService.errorMessage = nil
-        Task {
-            let verified = await authService.checkEmailVerification()
-            isChecking = false
-            if verified {
-                onVerified()
-            } else {
-                authService.errorMessage = "Email not yet verified. Please check your inbox and tap the verification link."
-            }
-        }
-    }
-
-    private func resendEmail() {
-        isResending = true
-        showResendSuccess = false
-        Task {
-            let success = await authService.resendVerificationEmail()
-            isResending = false
-            if success {
-                withAnimation {
-                    showResendSuccess = true
-                }
-                startCooldown()
-                try? await Task.sleep(for: .seconds(3))
-                withAnimation {
-                    showResendSuccess = false
-                }
-            }
-        }
-    }
-
     private func startCooldown() {
-        resendCooldown = 60
+        resendCooldown = 30
         Task {
             while resendCooldown > 0 {
                 try? await Task.sleep(for: .seconds(1))

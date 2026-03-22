@@ -6,8 +6,7 @@ struct ProfileView: View {
     let authService: AuthService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
-    @State private var firstName: String = ""
-    @State private var lastName: String = ""
+    @State private var name: String = ""
     @State private var email: String = ""
     @State private var cellPhone: String = ""
     @State private var selectedState: String = ""
@@ -15,25 +14,15 @@ struct ProfileView: View {
     @State private var clubTeam: String = ""
     @State private var graduationYear: String = ""
     @State private var position: String = "FOGO"
-    @State private var playerLevel: String = ""
     @State private var foaCoach: String = ""
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
-    @State private var shouldSignOut: Bool = false
-    @State private var showDeleteAccountConfirmation: Bool = false
-    @State private var isDeletingAccount: Bool = false
-    @State private var isSaving: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
-    @State private var showSaveSuccess: Bool = false
-    @State private var showSaveError: Bool = false
-    @State private var saveErrorMessage: String = ""
-    @State private var notificationsEnabled: Bool = false
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
-    private let playerLevels = PlayerLevel.allCases.map { $0.rawValue }
 
     private let foaCoaches = [
         "Brandon Neff", "Brendan Fowler", "Chris Eck",
@@ -70,10 +59,8 @@ struct ProfileView: View {
                         personalInfoSection
                         lacrosseInfoSection
                         highlightTapesSection
-                        notificationsSection
                         statsSection
                         signOutSection
-                        deleteAccountSection
                     }
                     .padding()
                 }
@@ -83,86 +70,37 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
+                    Button("Save") {
                         saveProfile()
-                    } label: {
-                        Text(isSaving ? "Saving..." : "Save")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(FOATheme.gold)
                     }
-                    .disabled(isSaving)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(FOATheme.gold)
                 }
             }
             .sensoryFeedback(.success, trigger: savedTrigger)
-            .overlay(alignment: .bottom) {
-                if showSaveSuccess {
-                    Text("Profile Saved")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(.green, in: .capsule)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .padding(.bottom, 16)
-                }
-                if showSaveError {
-                    Text(saveErrorMessage)
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(.red, in: .capsule)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .padding(.bottom, 16)
-                }
-            }
-            .animation(.spring(duration: 0.3), value: showSaveSuccess)
-            .animation(.spring(duration: 0.3), value: showSaveError)
             .onAppear {
                 let profile = storageService.profile
-                firstName = profile.firstName
-                lastName = profile.lastName
+                name = profile.name
                 email = profile.email
                 cellPhone = profile.cellPhone
                 selectedState = profile.state
                 highSchool = profile.highSchool
                 clubTeam = profile.clubTeam
                 graduationYear = profile.graduationYear
-                position = profile.position.isEmpty ? "FOGO" : profile.position
-                playerLevel = profile.playerLevel
+                position = profile.position
+                highlightLinks = profile.highlightLinks
                 foaCoach = profile.foaCoach
                 contactEmail = profile.contactEmail
-                highlightLinks = profile.highlightLinks
                 playerPhotoData = profile.photoData
                 while highlightLinks.count < 3 { highlightLinks.append("") }
                 highlightLinks = Array(highlightLinks.prefix(3))
             }
-            .confirmationDialog("Delete Account", isPresented: $showDeleteAccountConfirmation) {
-                Button("Delete Account", role: .destructive) {
-                    isDeletingAccount = true
-                    Task {
-                        let _ = await authService.deleteAccount()
-                        storageService.saveProfile(UserProfile())
-                        isDeletingAccount = false
-                    }
-                }
-            } message: {
-                Text("This will permanently delete your account. You will need to sign up again to use the app. This action cannot be undone.")
-            }
             .confirmationDialog("Sign Out", isPresented: $showSignOutConfirmation) {
                 Button("Sign Out", role: .destructive) {
-                    shouldSignOut = true
+                    authService.signOut()
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
-            }
-            .onChange(of: shouldSignOut) { _, newValue in
-                if newValue {
-                    shouldSignOut = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        authService.signOut()
-                    }
-                }
             }
         }
     }
@@ -207,8 +145,8 @@ struct ProfileView: View {
                 }
             }
 
-            if !firstName.isEmpty || !lastName.isEmpty {
-                Text([firstName, lastName].filter { !$0.isEmpty }.joined(separator: " "))
+            if !name.isEmpty {
+                Text(name)
                     .font(.title2.bold())
                     .foregroundStyle(.white)
             }
@@ -227,9 +165,10 @@ struct ProfileView: View {
     }
 
     private var initials: String {
-        let f = firstName.prefix(1)
-        let l = lastName.prefix(1)
-        let result = "\(f)\(l)".uppercased()
+        let components = name.split(separator: " ")
+        let first = components.first?.prefix(1) ?? ""
+        let last = components.count > 1 ? components.last?.prefix(1) ?? "" : ""
+        let result = "\(first)\(last)".uppercased()
         return result.isEmpty ? "?" : result
     }
 
@@ -238,11 +177,8 @@ struct ProfileView: View {
             sectionHeader("Personal Info")
 
             VStack(spacing: 12) {
-                profileField(icon: "person.fill", placeholder: "First Name", text: $firstName)
-                    .textContentType(.givenName)
-
-                profileField(icon: "person.fill", placeholder: "Last Name", text: $lastName)
-                    .textContentType(.familyName)
+                profileField(icon: "person.fill", placeholder: "Full Name", text: $name)
+                    .textContentType(.name)
 
                 profileField(icon: "phone.fill", placeholder: "Cell Phone", text: $cellPhone)
                     .textContentType(.telephoneNumber)
@@ -271,13 +207,6 @@ struct ProfileView: View {
                 profileField(icon: "building.columns.fill", placeholder: "High School", text: $highSchool)
 
                 profileField(icon: "shield.fill", placeholder: "Club Team", text: $clubTeam)
-
-                pickerField(icon: "figure.run", title: "Player Level", selection: $playerLevel) {
-                    Text("Select Level").tag("")
-                    ForEach(playerLevels, id: \.self) { level in
-                        Text(level).tag(level)
-                    }
-                }
 
                 pickerField(icon: "graduationcap.fill", title: "Graduation Year", selection: $graduationYear) {
                     Text("Select Year").tag("")
@@ -345,61 +274,6 @@ struct ProfileView: View {
         }
     }
 
-    private var notificationsSection: some View {
-        VStack(spacing: 4) {
-            sectionHeader("Notifications")
-
-            VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    Image(systemName: "bell.badge.fill")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(FOATheme.gold)
-                        .frame(width: 32, height: 32)
-                        .background(FOATheme.gold.opacity(0.12))
-                        .clipShape(Circle())
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Push Notifications")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                        Text("Product drops, discounts, training & more")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    if notificationsEnabled {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                            .font(.title3)
-                    } else {
-                        Button("Enable") {
-                            Task {
-                                await pushService.requestPermission()
-                                await pushService.refreshPermissionStatus()
-                                notificationsEnabled = pushService.permissionStatus == .authorized
-                            }
-                        }
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(FOATheme.gold)
-                        .clipShape(.capsule)
-                    }
-                }
-                .padding(16)
-            }
-            .background(FOATheme.cardBackground)
-            .clipShape(.rect(cornerRadius: 12))
-        }
-        .task {
-            await pushService.refreshPermissionStatus()
-            notificationsEnabled = pushService.permissionStatus == .authorized
-        }
-    }
-
     private var signOutSection: some View {
         Button {
             showSignOutConfirmation = true
@@ -416,28 +290,6 @@ struct ProfileView: View {
             .clipShape(.rect(cornerRadius: 12))
         }
         .padding(.top, 8)
-    }
-
-    private var deleteAccountSection: some View {
-        Button {
-            showDeleteAccountConfirmation = true
-        } label: {
-            HStack(spacing: 8) {
-                if isDeletingAccount {
-                    ProgressView()
-                        .tint(.red)
-                } else {
-                    Image(systemName: "trash.fill")
-                }
-                Text(isDeletingAccount ? "Deleting..." : "Delete Account")
-            }
-            .font(.subheadline.bold())
-            .foregroundStyle(.red.opacity(0.7))
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-        }
-        .disabled(isDeletingAccount)
-        .padding(.bottom, 32)
     }
 
     private func sectionHeader(_ title: String) -> some View {
@@ -509,20 +361,14 @@ struct ProfileView: View {
     }
 
     private func saveProfile() {
-        guard !isSaving else { return }
-        isSaving = true
-
         var profile = storageService.profile
-        profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
-        profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
-        profile.email = authService.currentUserEmail
+        profile.name = name.trimmingCharacters(in: .whitespaces)
         profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
         profile.state = selectedState
         profile.highSchool = highSchool.trimmingCharacters(in: .whitespaces)
         profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
         profile.graduationYear = graduationYear
         profile.position = position
-        profile.playerLevel = playerLevel
         profile.foaCoach = foaCoach
         profile.contactEmail = contactEmail.trimmingCharacters(in: .whitespaces)
         profile.highlightLinks = highlightLinks
@@ -531,28 +377,18 @@ struct ProfileView: View {
         savedTrigger.toggle()
 
         Task {
-            let success = await supabaseService.syncPlayerProfile(
+            await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
-            isSaving = false
-            if success {
-                withAnimation { showSaveSuccess = true }
-                try? await Task.sleep(for: .seconds(2))
-                withAnimation { showSaveSuccess = false }
-            } else {
-                saveErrorMessage = supabaseService.errorMessage ?? "Failed to sync profile"
-                withAnimation { showSaveError = true }
-                try? await Task.sleep(for: .seconds(3))
-                withAnimation { showSaveError = false }
-            }
+        }
 
-            if !selectedState.isEmpty {
-                await pushService.registerDeviceWithBackend(
-                    email: authService.currentUserEmail,
-                    state: selectedState
-                )
-            }
+        guard !selectedState.isEmpty else { return }
+        Task {
+            await pushService.registerDeviceWithBackend(
+                email: authService.currentUserEmail,
+                state: selectedState
+            )
         }
     }
 }

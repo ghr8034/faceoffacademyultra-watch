@@ -8,7 +8,19 @@ struct DrillExecutionView: View {
 
     var body: some View {
         ZStack {
-            FOATheme.background.ignoresSafeArea()
+            if viewModel.settings.swizzleMode {
+                Color.black.ignoresSafeArea()
+                Image("SwizzleBackground")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .clipped()
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                Color.black.opacity(0.25).ignoresSafeArea()
+            } else {
+                FOATheme.background.ignoresSafeArea()
+            }
 
             VStack(spacing: 0) {
                 topBar
@@ -105,13 +117,16 @@ struct DrillExecutionView: View {
                     .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulseAnimation)
 
                 if viewModel.settings.swizzleMode {
-                    Circle()
-                        .stroke(viewModel.phaseColor.opacity(0.5), lineWidth: 3)
+                    Image("SwizzleBackground")
+                        .resizable()
+                        .scaledToFill()
                         .frame(width: 200, height: 200)
-
-                    Circle()
-                        .fill(viewModel.phaseColor.opacity(0.15))
-                        .frame(width: 200, height: 200)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .stroke(viewModel.phaseColor.opacity(0.5), lineWidth: 3)
+                        )
+                        .allowsHitTesting(false)
                 } else {
                     Circle()
                         .stroke(viewModel.phaseColor.opacity(0.3), lineWidth: 3)

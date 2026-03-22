@@ -4,11 +4,6 @@ struct GameLogEntryView: View {
     let viewModel: PlayerStatsViewModel
     let seasonIndex: Int
     let existingGame: GameLog?
-    let supabaseService: SupabaseService
-    let authService: AuthService
-    let storageService: StorageService
-    let scheduleGame: ScheduleGame?
-    let scheduleViewModel: ScheduleViewModel?
 
     @State private var date: Date = Date()
     @State private var opponent: String = ""
@@ -18,18 +13,12 @@ struct GameLogEntryView: View {
     @State private var assists: String = ""
     @State private var groundBalls: String = ""
     @State private var notes: String = ""
-    @State private var isPlayerStatsExpanded: Bool = false
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil, supabaseService: SupabaseService, authService: AuthService, storageService: StorageService, scheduleGame: ScheduleGame? = nil, scheduleViewModel: ScheduleViewModel? = nil) {
+    init(viewModel: PlayerStatsViewModel, seasonIndex: Int, existingGame: GameLog? = nil) {
         self.viewModel = viewModel
         self.seasonIndex = seasonIndex
         self.existingGame = existingGame
-        self.supabaseService = supabaseService
-        self.authService = authService
-        self.storageService = storageService
-        self.scheduleGame = scheduleGame
-        self.scheduleViewModel = scheduleViewModel
     }
 
     private var foLost: Int {
@@ -43,10 +32,6 @@ struct GameLogEntryView: View {
         return (Double(won) / Double(att)) * 100
     }
 
-    private var hasPlayerStats: Bool {
-        (Int(goals) ?? 0) > 0 || (Int(assists) ?? 0) > 0 || (Int(groundBalls) ?? 0) > 0
-    }
-
     var body: some View {
         NavigationStack {
             ZStack {
@@ -57,7 +42,7 @@ struct GameLogEntryView: View {
                         livePreviewCard
                         gameInfoSection
                         faceoffSection
-                        playerStatsDropdown
+                        offenseSection
                         notesSection
                     }
                     .padding()
@@ -87,12 +72,6 @@ struct GameLogEntryView: View {
                     assists = game.assists > 0 ? "\(game.assists)" : ""
                     groundBalls = game.groundBalls > 0 ? "\(game.groundBalls)" : ""
                     notes = game.notes
-                    if (game.goals > 0 || game.assists > 0 || game.groundBalls > 0) {
-                        isPlayerStatsExpanded = true
-                    }
-                } else if let sg = scheduleGame {
-                    date = sg.date
-                    opponent = sg.opponent
                 }
             }
         }
@@ -120,25 +99,6 @@ struct GameLogEntryView: View {
                         .font(.subheadline.bold())
                         .foregroundStyle(.red)
                 }
-
-                if hasPlayerStats {
-                    Divider()
-                        .background(.white.opacity(0.1))
-                        .padding(.top, 4)
-
-                    HStack(spacing: 20) {
-                        if (Int(goals) ?? 0) > 0 {
-                            miniStat(value: "\(Int(goals) ?? 0)", label: "G")
-                        }
-                        if (Int(assists) ?? 0) > 0 {
-                            miniStat(value: "\(Int(assists) ?? 0)", label: "A")
-                        }
-                        if (Int(groundBalls) ?? 0) > 0 {
-                            miniStat(value: "\(Int(groundBalls) ?? 0)", label: "GB")
-                        }
-                    }
-                    .padding(.top, 2)
-                }
             } else {
                 Image(systemName: "sportscourt.fill")
                     .font(.system(size: 32))
@@ -152,17 +112,6 @@ struct GameLogEntryView: View {
         .padding(.vertical, 24)
         .background(FOATheme.cardBackground)
         .clipShape(.rect(cornerRadius: 16))
-    }
-
-    private func miniStat(value: String, label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.system(.subheadline, design: .rounded).bold())
-                .foregroundStyle(.white)
-            Text(label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var gameInfoSection: some View {
@@ -195,47 +144,13 @@ struct GameLogEntryView: View {
         }
     }
 
-    private var playerStatsDropdown: some View {
-        VStack(spacing: 0) {
-            Button {
-                withAnimation(.spring(duration: 0.35)) {
-                    isPlayerStatsExpanded.toggle()
-                }
-            } label: {
-                HStack {
-                    Image(systemName: "chart.bar.fill")
-                        .foregroundStyle(FOATheme.gold)
-                        .frame(width: 24)
-                    Text("Player Stats & Schedule")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-
-                    if hasPlayerStats && !isPlayerStatsExpanded {
-                        Text("(\(Int(goals) ?? 0)G, \(Int(assists) ?? 0)A, \(Int(groundBalls) ?? 0)GB)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isPlayerStatsExpanded ? 90 : 0))
-                }
-                .padding(14)
-                .background(FOATheme.cardBackground)
-                .clipShape(.rect(cornerRadius: 12))
-            }
-
-            if isPlayerStatsExpanded {
-                VStack(spacing: 12) {
-                    numberFieldRow(icon: "scope", placeholder: "Goals", text: $goals)
-                    numberFieldRow(icon: "arrow.turn.up.right", placeholder: "Assists", text: $assists)
-                    numberFieldRow(icon: "hand.point.down.fill", placeholder: "Ground Balls", text: $groundBalls)
-                }
-                .padding(.top, 12)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+    private var offenseSection: some View {
+        VStack(spacing: 4) {
+            sectionHeader("Offense & Ground Balls")
+            VStack(spacing: 12) {
+                numberFieldRow(icon: "scope", placeholder: "Goals", text: $goals)
+                numberFieldRow(icon: "arrow.turn.up.right", placeholder: "Assists", text: $assists)
+                numberFieldRow(icon: "hand.point.down.fill", placeholder: "Ground Balls", text: $groundBalls)
             }
         }
     }
@@ -325,35 +240,11 @@ struct GameLogEntryView: View {
             notes: notes.trimmingCharacters(in: .whitespaces)
         )
 
-        let isNewGame = existingGame == nil
-        if isNewGame {
-            viewModel.addGame(game, toSeasonAt: seasonIndex)
-        } else {
+        if existingGame != nil {
             viewModel.updateGame(game, inSeasonAt: seasonIndex)
+        } else {
+            viewModel.addGame(game, toSeasonAt: seasonIndex)
         }
-
-        if isNewGame {
-            let email = authService.currentUserEmail
-            let userName = storageService.profile.fullName
-            let state = storageService.profile.state
-            let level = storageService.profile.playerLevel
-            let highlights = storageService.profile.highlightLinks
-            Task {
-                await supabaseService.syncGameStats(
-                    email: email,
-                    userName: userName,
-                    state: state,
-                    playerLevel: level,
-                    game: game,
-                    highlightLinks: highlights
-                )
-            }
-
-            if let sg = scheduleGame {
-                scheduleViewModel?.linkGameLog(scheduleGameId: sg.id, gameLogId: game.id)
-            }
-        }
-
         dismiss()
     }
 }

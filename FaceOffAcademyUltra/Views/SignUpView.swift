@@ -3,15 +3,13 @@ import SwiftUI
 struct SignUpView: View {
     let authService: AuthService
     let storageService: StorageService
-    let supabaseService: SupabaseService
     var onSignUpComplete: () -> Void
     var onSwitchToSignIn: () -> Void
 
     @State private var email: String = ""
     @State private var password: String = ""
     @State private var confirmPassword: String = ""
-    @State private var firstName: String = ""
-    @State private var lastName: String = ""
+    @State private var name: String = ""
     @State private var cellPhone: String = ""
     @State private var selectedState: String = ""
     @State private var highSchool: String = ""
@@ -101,12 +99,8 @@ struct SignUpView: View {
 
     private var accountStep: some View {
         VStack(spacing: 16) {
-            formField(icon: "person.fill", placeholder: "First Name", text: $firstName)
-                .textContentType(.givenName)
-                .autocorrectionDisabled()
-
-            formField(icon: "person.fill", placeholder: "Last Name", text: $lastName)
-                .textContentType(.familyName)
+            formField(icon: "person.fill", placeholder: "Full Name", text: $name)
+                .textContentType(.name)
                 .autocorrectionDisabled()
 
             formField(icon: "envelope.fill", placeholder: "Email Address", text: $email)
@@ -240,7 +234,7 @@ struct SignUpView: View {
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(FOATheme.gold)
+            .background(authService.isLoading ? FOATheme.gold.opacity(0.6) : FOATheme.gold)
             .clipShape(.capsule)
         }
         .disabled(authService.isLoading)
@@ -265,12 +259,8 @@ struct SignUpView: View {
         authService.errorMessage = nil
 
         if currentStep == 0 {
-            guard !firstName.trimmingCharacters(in: .whitespaces).isEmpty else {
-                localError = "Please enter your first name."
-                return
-            }
-            guard !lastName.trimmingCharacters(in: .whitespaces).isEmpty else {
-                localError = "Please enter your last name."
+            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+                localError = "Please enter your name."
                 return
             }
             guard !email.trimmingCharacters(in: .whitespaces).isEmpty else {
@@ -307,10 +297,10 @@ struct SignUpView: View {
             }
 
             Task {
-                if await authService.signUp(email: email, password: password) {
+                let success = await authService.signUp(email: email, password: password)
+                if success {
                     var profile = UserProfile()
-                    profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
-                    profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
+                    profile.name = name.trimmingCharacters(in: .whitespaces)
                     profile.email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                     profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
                     profile.state = selectedState
@@ -318,7 +308,6 @@ struct SignUpView: View {
                     profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
                     profile.graduationYear = graduationYear
                     storageService.saveProfile(profile)
-                    await supabaseService.syncPlayerProfile(email: profile.email, profile: profile)
                     onSignUpComplete()
                 }
             }

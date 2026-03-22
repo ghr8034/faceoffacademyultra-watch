@@ -1,16 +1,15 @@
 import SwiftUI
 import Supabase
-import CryptoKit
 
 @Observable
+@MainActor
 class AuthService {
     var isAuthenticated: Bool = false
     var isEmailVerified: Bool = false
     var currentUserEmail: String = ""
     var errorMessage: String?
     var isLoading: Bool = false
-    var showForgotPassword: Bool = false
-    var passwordResetSent: Bool = false
+    var pendingSignUpPassword: String = ""
 
     private static let adminEmails: Set<String> = [
         "admin@thefaceoffacademy.com"
@@ -20,40 +19,24 @@ class AuthService {
         Self.adminEmails.contains(currentUserEmail)
     }
 
-    private let currentUserKey = "currentUserEmail"
-    private let verifiedKey = "emailVerified"
-    private let legacyAccountsKey = "registeredAccounts"
-
-    init() {
-        if let email = UserDefaults.standard.string(forKey: currentUserKey), !email.isEmpty {
-            currentUserEmail = email
-            isAuthenticated = true
-            isEmailVerified = UserDefaults.standard.bool(forKey: verifiedKey + email)
-        }
+    var isPendingEmailVerification: Bool {
+        isAuthenticated && !isEmailVerified
     }
 
     func restoreSession() async {
         do {
             let session = try await supabase.auth.session
-            let email = session.user.email ?? ""
-            let verified = session.user.emailConfirmedAt != nil
-            currentUserEmail = email
+            currentUserEmail = session.user.email ?? ""
+            isEmailVerified = session.user.emailConfirmedAt != nil
             isAuthenticated = true
-            isEmailVerified = verified
-            UserDefaults.standard.set(email, forKey: currentUserKey)
-            UserDefaults.standard.set(verified, forKey: verifiedKey + email)
         } catch {
-            if let email = UserDefaults.standard.string(forKey: currentUserKey), !email.isEmpty {
-                currentUserEmail = email
-                isAuthenticated = true
-                isEmailVerified = UserDefaults.standard.bool(forKey: verifiedKey + email)
-            }
+            isAuthenticated = false
         }
     }
 
     func signUp(email: String, password: String) async -> Bool {
-        errorMessage = nil
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
 
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -68,42 +51,24 @@ class AuthService {
         }
 
         do {
-            let response = try await supabase.auth.signUp(
+            let result = try await supabase.auth.signUp(
                 email: trimmedEmail,
                 password: password
             )
-
-            switch response {
-            case .session(let session):
-                let userEmail = session.user.email ?? trimmedEmail
-                let verified = session.user.emailConfirmedAt != nil
-                currentUserEmail = userEmail
-                isAuthenticated = true
-                isEmailVerified = verified
-                UserDefaults.standard.set(userEmail, forKey: currentUserKey)
-                UserDefaults.standard.set(verified, forKey: verifiedKey + userEmail)
-            case .user(let user):
-                if let identities = user.identities, identities.isEmpty {
-                    errorMessage = "An account with this email already exists. Please sign in instead."
-                    return false
-                }
-                let userEmail = user.email ?? trimmedEmail
-                currentUserEmail = userEmail
-                isAuthenticated = true
-                isEmailVerified = false
-                UserDefaults.standard.set(userEmail, forKey: currentUserKey)
-                UserDefaults.standard.set(false, forKey: verifiedKey + userEmail)
-            }
+            currentUserEmail = trimmedEmail
+            pendingSignUpPassword = password
+            isEmailVerified = result.user.emailConfirmedAt != nil
+            isAuthenticated = true
             return true
         } catch {
-            errorMessage = parseAuthError(error)
+            errorMessage = mapAuthError(error)
             return false
         }
     }
 
     func signIn(email: String, password: String) async -> Bool {
-        errorMessage = nil
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
 
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -113,38 +78,13 @@ class AuthService {
                 email: trimmedEmail,
                 password: password
             )
-            let userEmail = session.user.email ?? trimmedEmail
-            let verified = session.user.emailConfirmedAt != nil
-            currentUserEmail = userEmail
+            currentUserEmail = session.user.email ?? trimmedEmail
+            isEmailVerified = session.user.emailConfirmedAt != nil
             isAuthenticated = true
-            isEmailVerified = verified
-            UserDefaults.standard.set(userEmail, forKey: currentUserKey)
-            UserDefaults.standard.set(verified, forKey: verifiedKey + userEmail)
+            pendingSignUpPassword = ""
             return true
         } catch {
-            let legacyResult = attemptLegacySignIn(email: trimmedEmail, password: password)
-            if legacyResult {
-                do {
-                    let response = try await supabase.auth.signUp(
-                        email: trimmedEmail,
-                        password: password
-                    )
-                    switch response {
-                    case .session(let session):
-                        let verified = session.user.emailConfirmedAt != nil
-                        isEmailVerified = verified
-                        UserDefaults.standard.set(verified, forKey: verifiedKey + trimmedEmail)
-                    case .user:
-                        isEmailVerified = false
-                        UserDefaults.standard.set(false, forKey: verifiedKey + trimmedEmail)
-                    }
-                } catch {}
-                currentUserEmail = trimmedEmail
-                isAuthenticated = true
-                UserDefaults.standard.set(trimmedEmail, forKey: currentUserKey)
-                return true
-            }
-            errorMessage = parseAuthError(error)
+            errorMessage = mapAuthError(error)
             return false
         }
     }
@@ -153,92 +93,66 @@ class AuthService {
         Task {
             try? await supabase.auth.signOut()
         }
-        UserDefaults.standard.removeObject(forKey: currentUserKey)
-        UserDefaults.standard.synchronize()
+        isAuthenticated = false
+        isEmailVerified = false
         currentUserEmail = ""
         errorMessage = nil
-        isEmailVerified = false
-        isAuthenticated = false
-        showForgotPassword = false
-        passwordResetSent = false
+        pendingSignUpPassword = ""
     }
 
-    func deleteAccount() async -> Bool {
-        isLoading = true
-        defer { isLoading = false }
+    func resendConfirmation() async {
+        guard !currentUserEmail.isEmpty else { return }
+        errorMessage = nil
+        do {
+            try await supabase.auth.resend(
+                email: currentUserEmail,
+                type: .signup
+            )
+        } catch {
+            errorMessage = mapAuthError(error)
+        }
+    }
 
+    /// After user confirms email, try signing in to get a real session
+    func checkEmailConfirmed() async -> Bool {
+        errorMessage = nil
+
+        // First try: if we have a session, just refresh the user
         do {
             let user = try await supabase.auth.user()
-            try await supabase.from("profiles").delete().eq("id", value: user.id.uuidString).execute()
-        } catch {}
-
-        do {
-            try await supabase.rpc("delete_user").execute()
-        } catch {
-            do {
-                try await supabase.auth.update(user: UserAttributes(data: ["deleted": .bool(true)]))
-            } catch {}
-        }
-
-        let email = currentUserEmail
-        signOut()
-        UserDefaults.standard.removeObject(forKey: verifiedKey + email)
-        return true
-    }
-
-    func resetPassword(email: String) async -> Bool {
-        errorMessage = nil
-        isLoading = true
-        defer { isLoading = false }
-
-        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        guard isValidEmail(trimmedEmail) else {
-            errorMessage = "Please enter a valid email address."
-            return false
-        }
-
-        do {
-            try await supabase.auth.resetPasswordForEmail(trimmedEmail)
-            passwordResetSent = true
-            return true
-        } catch {
-            errorMessage = "Failed to send reset email. Please try again."
-            return false
-        }
-    }
-
-    func resendVerificationEmail() async -> Bool {
-        errorMessage = nil
-        isLoading = true
-        defer { isLoading = false }
-
-        guard !currentUserEmail.isEmpty else {
-            errorMessage = "No email address found."
-            return false
-        }
-
-        do {
-            try await supabase.auth.resend(email: currentUserEmail, type: .signup)
-            return true
-        } catch {
-            errorMessage = "Failed to resend verification email. Please try again."
-            return false
-        }
-    }
-
-    func checkEmailVerification() async -> Bool {
-        do {
-            let user = try await supabase.auth.user()
-            let verified = user.emailConfirmedAt != nil
-            if verified {
+            if user.emailConfirmedAt != nil {
                 isEmailVerified = true
-                UserDefaults.standard.set(true, forKey: verifiedKey + currentUserEmail)
+                currentUserEmail = user.email ?? currentUserEmail
+                return true
             }
-            return verified
         } catch {
-            return false
+            // No session — fall through to sign-in attempt
         }
+
+        // Second try: sign in with stored password
+        if !pendingSignUpPassword.isEmpty {
+            do {
+                let session = try await supabase.auth.signIn(
+                    email: currentUserEmail,
+                    password: pendingSignUpPassword
+                )
+                if session.user.emailConfirmedAt != nil {
+                    isEmailVerified = true
+                    currentUserEmail = session.user.email ?? currentUserEmail
+                    pendingSignUpPassword = ""
+                    return true
+                } else {
+                    errorMessage = "Email not yet confirmed. Please check your inbox and tap the confirmation link."
+                    return false
+                }
+            } catch {
+                errorMessage = "Email not yet confirmed. Please check your inbox and tap the confirmation link."
+                return false
+            }
+        }
+
+        errorMessage = "Email not yet confirmed. Please check your inbox and tap the confirmation link."
+        return false
     }
 
     private func isValidEmail(_ email: String) -> Bool {
@@ -246,46 +160,18 @@ class AuthService {
         return email.range(of: pattern, options: .regularExpression) != nil
     }
 
-    private func attemptLegacySignIn(email: String, password: String) -> Bool {
-        guard let data = UserDefaults.standard.data(forKey: legacyAccountsKey),
-              let accounts = try? JSONDecoder().decode([String: String].self, from: data),
-              let storedHash = accounts[email] else {
-            return false
-        }
-        let inputHash = hashPassword(password)
-        return inputHash == storedHash
-    }
-
-    private func hashPassword(_ password: String) -> String {
-        let data = Data(password.utf8)
-        let hash = SHA256.hash(data: data)
-        return hash.compactMap { String(format: "%02x", $0) }.joined()
-    }
-
-    private func parseAuthError(_ error: Error) -> String {
+    private func mapAuthError(_ error: Error) -> String {
         let message = error.localizedDescription.lowercased()
-        let mirrorDesc = String(describing: error).lowercased()
-        let combined = message + " " + mirrorDesc
-        if combined.contains("rate limit") || combined.contains("rate_limit") || combined.contains("429") || combined.contains("too many requests") {
-            return "Too many attempts. Please wait a few minutes and try again."
-        } else if combined.contains("invalid login") || combined.contains("invalid credentials") {
-            return "Incorrect email or password."
-        } else if combined.contains("already registered") || combined.contains("already exists") || combined.contains("user already registered") {
-            return "An account with this email already exists. Please sign in instead."
-        } else if combined.contains("email not confirmed") {
-            return "Please verify your email before signing in."
-        } else if combined.contains("network") || combined.contains("connection") || combined.contains("could not connect") || combined.contains("urlsessiontask") || combined.contains("timed out") {
-            return "Network error. Please check your internet connection and try again."
-        } else if combined.contains("weak password") || (combined.contains("password") && combined.contains("too short")) {
-            return "Password is too weak. Please use at least 6 characters."
-        } else if combined.contains("signup_disabled") || combined.contains("signups not allowed") {
-            return "Sign-ups are currently disabled. Please contact support."
-        } else if combined.contains("email_address_invalid") || combined.contains("invalid email") {
-            return "Please enter a valid email address."
-        }
-        let fallback = error.localizedDescription
-        if !fallback.isEmpty && fallback != "The operation couldn\u{2019}t be completed." {
-            return fallback
+        if message.contains("already registered") || message.contains("already been registered") {
+            return "An account with this email already exists."
+        } else if message.contains("invalid login") || message.contains("invalid credentials") {
+            return "Invalid email or password."
+        } else if message.contains("email not confirmed") {
+            return "Please confirm your email before signing in."
+        } else if message.contains("rate limit") || message.contains("too many requests") {
+            return "Too many attempts. Please try again later."
+        } else if message.contains("network") || message.contains("connection") {
+            return "Network error. Please check your connection."
         }
         return "Something went wrong. Please try again."
     }

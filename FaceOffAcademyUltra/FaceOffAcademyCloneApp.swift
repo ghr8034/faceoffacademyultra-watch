@@ -7,15 +7,13 @@ struct FaceOffAcademyCloneApp: App {
     @State private var storageService = StorageService()
     @State private var pushService = PushNotificationService()
     @State private var supabaseService = SupabaseService()
-    @State private var inAppMessageService = InAppMessageService()
     var body: some Scene {
         WindowGroup {
-            RootView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService, inAppMessageService: inAppMessageService)
+            RootView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
                 .onAppear {
                     appDelegate.pushService = pushService
                 }
                 .task {
-                    await authService.restoreSession()
                     await pushService.refreshPermissionStatus()
                 }
         }

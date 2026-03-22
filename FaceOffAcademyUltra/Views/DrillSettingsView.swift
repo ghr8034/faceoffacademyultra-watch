@@ -30,9 +30,6 @@ struct DrillSettingsView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
-                        if let val = Int(repsText), val >= 1 {
-                            settings.numberOfReps = min(val, 500)
-                        }
                         storageService.saveSettings(settings)
                         dismiss()
                     }
@@ -42,7 +39,6 @@ struct DrillSettingsView: View {
             }
             .onAppear {
                 settings = storageService.savedSettings
-                repsText = "\(settings.numberOfReps)"
             }
         }
     }
@@ -115,25 +111,16 @@ struct DrillSettingsView: View {
                     }
                 }
 
-                Slider(value: Binding(
-                    get: { Double(settings.numberOfReps) },
-                    set: { newVal in
-                        settings.numberOfReps = Int(newVal)
-                        repsText = "\(settings.numberOfReps)"
-                    }
-                ), in: 1...500, step: 1)
-                    .tint(FOATheme.gold)
-
                 HStack {
-                    Text("1")
+                    Text("1 – 500")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("500")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
+        }
+        .onAppear {
+            repsText = "\(settings.numberOfReps)"
         }
     }
 
@@ -159,11 +146,6 @@ struct DrillSettingsView: View {
                     }
                     Slider(value: $settings.minDownToSetTime, in: 0.5...10, step: 0.5)
                         .tint(FOATheme.gold)
-                        .onChange(of: settings.minDownToSetTime) { _, newVal in
-                            if newVal > settings.maxDownToSetTime {
-                                settings.maxDownToSetTime = newVal
-                            }
-                        }
                 }
 
                 VStack(spacing: 8) {
@@ -179,11 +161,6 @@ struct DrillSettingsView: View {
                     }
                     Slider(value: $settings.maxDownToSetTime, in: 0.5...10, step: 0.5)
                         .tint(FOATheme.gold)
-                        .onChange(of: settings.maxDownToSetTime) { _, newVal in
-                            if newVal < settings.minDownToSetTime {
-                                settings.minDownToSetTime = newVal
-                            }
-                        }
                 }
             }
         }
@@ -223,11 +200,6 @@ struct DrillSettingsView: View {
                         }
                         Slider(value: $settings.minSetToWhistleTime, in: 0.5...7, step: 0.5)
                             .tint(FOATheme.gold)
-                            .onChange(of: settings.minSetToWhistleTime) { _, newVal in
-                                if newVal > settings.maxSetToWhistleTime {
-                                    settings.maxSetToWhistleTime = newVal
-                                }
-                            }
                     }
 
                     VStack(spacing: 8) {
@@ -243,11 +215,6 @@ struct DrillSettingsView: View {
                         }
                         Slider(value: $settings.maxSetToWhistleTime, in: 0.5...7, step: 0.5)
                             .tint(FOATheme.gold)
-                            .onChange(of: settings.maxSetToWhistleTime) { _, newVal in
-                                if newVal < settings.minSetToWhistleTime {
-                                    settings.minSetToWhistleTime = newVal
-                                }
-                            }
                     }
                 }
             }
@@ -267,7 +234,7 @@ struct DrillSettingsView: View {
                         .monospacedDigit()
                 }
 
-                Slider(value: $settings.playTimeAfterWhistle, in: 0.5...30, step: 0.5)
+                Slider(value: $settings.playTimeAfterWhistle, in: 0.5...5, step: 0.5)
                     .tint(FOATheme.gold)
             }
         }

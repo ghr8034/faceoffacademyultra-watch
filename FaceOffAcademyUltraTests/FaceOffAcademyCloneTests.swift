@@ -6,7 +6,7 @@
 //
 
 import Testing
-@testable import FaceOffAcademyUltra
+@testable import FaceOffAcademyClone
 
 struct FaceOffAcademyCloneTests {
 

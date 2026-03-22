@@ -4,7 +4,6 @@ struct SignInView: View {
     let authService: AuthService
     var onSignInComplete: () -> Void
     var onSwitchToSignUp: () -> Void
-    var onForgotPassword: () -> Void
 
     @State private var email: String = ""
     @State private var password: String = ""
@@ -31,8 +30,6 @@ struct SignInView: View {
                     }
 
                     signInButton
-
-                    forgotPasswordLink
 
                     signUpLink
                 }
@@ -125,7 +122,12 @@ struct SignInView: View {
 
     private var signInButton: some View {
         Button {
-            performSignIn()
+            Task {
+                let success = await authService.signIn(email: email, password: password)
+                if success {
+                    onSignInComplete()
+                }
+            }
         } label: {
             HStack(spacing: 8) {
                 if authService.isLoading {
@@ -141,21 +143,10 @@ struct SignInView: View {
             .foregroundStyle(.black)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(FOATheme.gold)
+            .background(authService.isLoading ? FOATheme.gold.opacity(0.6) : FOATheme.gold)
             .clipShape(.capsule)
         }
         .disabled(authService.isLoading)
-    }
-
-    private var forgotPasswordLink: some View {
-        Button {
-            authService.errorMessage = nil
-            onForgotPassword()
-        } label: {
-            Text("Forgot Password?")
-                .font(.subheadline)
-                .foregroundStyle(FOATheme.gold)
-        }
     }
 
     private var signUpLink: some View {
@@ -169,14 +160,5 @@ struct SignInView: View {
             .fontWeight(.semibold)
         }
         .font(.subheadline)
-    }
-
-    private func performSignIn() {
-        authService.errorMessage = nil
-        Task {
-            if await authService.signIn(email: email, password: password) {
-                onSignInComplete()
-            }
-        }
     }
 }

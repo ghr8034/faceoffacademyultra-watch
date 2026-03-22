@@ -46,10 +46,8 @@ class DrillViewModel {
             }
             if !Task.isCancelled {
                 phase = .sessionComplete
-                audioService.playSessionComplete()
                 saveDrillSession()
             }
-            timerTask?.cancel()
             isRunning = false
         }
     }
@@ -125,15 +123,7 @@ class DrillViewModel {
         }
 
         phase = .repComplete
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
-        if currentRep < settings.numberOfReps {
-            audioService.playReadyBeep()
-            try? await Task.sleep(for: .milliseconds(1000))
-            guard !Task.isCancelled else { return }
-        } else {
-            try? await Task.sleep(for: .milliseconds(400))
-        }
+        try? await Task.sleep(for: .milliseconds(500))
     }
 
     private func saveDrillSession() {
@@ -145,15 +135,12 @@ class DrillViewModel {
         )
         storageService.saveSession(session)
 
-        let highlights = storageService.profile.highlightLinks
         Task {
             await supabaseService.syncSession(
                 session,
                 email: authService.currentUserEmail,
-                userName: storageService.profile.fullName,
-                state: storageService.profile.state,
-                playerLevel: storageService.profile.playerLevel,
-                highlightLinks: highlights
+                userName: storageService.profile.name,
+                state: storageService.profile.state
             )
         }
     }

@@ -6,7 +6,6 @@ struct HomeView: View {
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
     let audioService: AudioService
-    let inAppMessageService: InAppMessageService
     @State private var showSettings: Bool = false
     @State private var showDrill: Bool = false
     @State private var showHistory: Bool = false
@@ -17,13 +16,12 @@ struct HomeView: View {
     @State private var showMenu: Bool = false
     @State private var showPlayerStats: Bool = false
     @State private var showReminders: Bool = false
-    @State private var showHandSpeed: Bool = false
     @State private var drillViewModel: DrillViewModel?
     @State private var pendingDestination: MenuDestination? = nil
     @State private var reminderService = ReminderService()
 
     nonisolated enum MenuDestination: Sendable {
-        case playerStats, store, foaPlus, settings, adminDashboard, reminders, handSpeed
+        case playerStats, store, foaPlus, settings, adminDashboard, reminders
     }
 
     var body: some View {
@@ -40,19 +38,13 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     headerBar
 
-                    if !inAppMessageService.activeMessagesForUser.isEmpty {
-                        messageBanners
-                    }
-
                     Spacer()
 
                     logoSection
 
                     Spacer()
 
-                    lifetimeStatsBar
-
-                    todayStatsBar
+                    statsBar
 
                     bottomControls
                 }
@@ -73,7 +65,7 @@ struct HomeView: View {
                 NotificationAdminView(pushService: pushService)
             }
             .sheet(isPresented: $showAdminDashboard) {
-                AdminDashboardView(supabaseService: supabaseService, pushService: pushService, inAppMessageService: inAppMessageService)
+                AdminDashboardView(supabaseService: supabaseService, pushService: pushService)
             }
             .sheet(isPresented: $showStore) {
                 StoreWebView()
@@ -82,22 +74,15 @@ struct HomeView: View {
                 FOAPlusWebView()
             }
             .sheet(isPresented: $showPlayerStats) {
-                PlayerStatsView(supabaseService: supabaseService, authService: authService, storageService: storageService)
+                PlayerStatsView()
             }
             .sheet(isPresented: $showReminders) {
                 TechniqueReminderView(reminderService: reminderService)
-            }
-            .fullScreenCover(isPresented: $showHandSpeed) {
-                HandSpeedView()
             }
             .sheet(isPresented: $showMenu) {
                 menuSheet
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
-            }
-            .task {
-                let userState = storageService.profile.state
-                await inAppMessageService.fetchMessagesForUser(state: userState)
             }
             .onChange(of: showMenu) { _, isShowing in
                 if !isShowing, let dest = pendingDestination {
@@ -109,35 +94,10 @@ struct HomeView: View {
                     case .settings: showSettings = true
                     case .adminDashboard: showAdminDashboard = true
                     case .reminders: showReminders = true
-                    case .handSpeed: showHandSpeed = true
                     }
                 }
             }
         }
-    }
-
-    private var messageBanners: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(inAppMessageService.activeMessagesForUser) { msg in
-                    InAppBannerView(
-                        message: msg,
-                        onDismiss: {
-                            inAppMessageService.dismissMessage(msg.id)
-                        },
-                        onAction: {
-                            if let urlStr = msg.actionUrl, let url = URL(string: urlStr) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                    )
-                    .frame(width: UIScreen.main.bounds.width - 32)
-                }
-            }
-        }
-        .contentMargins(.horizontal, 16)
-        .padding(.top, 8)
-        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     private var headerBar: some View {
@@ -204,67 +164,23 @@ struct HomeView: View {
         }
     }
 
-    private var lifetimeStatsBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: "flame.fill")
-                    .font(.caption2)
-                    .foregroundStyle(FOATheme.gold)
-                Text("LIFETIME")
-                    .font(.caption2)
-                    .fontWeight(.heavy)
-                    .tracking(2)
-                    .foregroundStyle(FOATheme.gold.opacity(0.7))
-            }
-
-            HStack(spacing: 0) {
-                statItem(value: "\(storageService.profile.totalReps)", label: "REPS")
-                Divider()
-                    .frame(height: 30)
-                    .background(FOATheme.gold.opacity(0.3))
-                statItem(value: String(format: "%.0f", storageService.profile.totalPracticeMinutes), label: "MINUTES")
-                Divider()
-                    .frame(height: 30)
-                    .background(FOATheme.gold.opacity(0.3))
-                statItem(value: "\(storageService.sessions.count)", label: "SESSIONS")
-            }
+    private var statsBar: some View {
+        HStack(spacing: 0) {
+            statItem(value: "\(storageService.profile.totalReps)", label: "TOTAL REPS")
+            Divider()
+                .frame(height: 30)
+                .background(FOATheme.gold.opacity(0.3))
+            statItem(value: String(format: "%.0f", storageService.profile.totalPracticeMinutes), label: "MINUTES")
+            Divider()
+                .frame(height: 30)
+                .background(FOATheme.gold.opacity(0.3))
+            statItem(value: "\(storageService.sessions.count)", label: "SESSIONS")
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 16)
         .background(FOATheme.cardBackground)
         .clipShape(.rect(cornerRadius: 12))
         .padding(.horizontal)
-    }
-
-    private var todayStatsBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: "calendar")
-                    .font(.caption2)
-                    .foregroundStyle(.cyan)
-                Text("TODAY")
-                    .font(.caption2)
-                    .fontWeight(.heavy)
-                    .tracking(2)
-                    .foregroundStyle(.cyan.opacity(0.7))
-            }
-
-            HStack(spacing: 0) {
-                statItem(value: "\(storageService.todayReps)", label: "REPS", accent: .cyan)
-                Divider()
-                    .frame(height: 30)
-                    .background(.cyan.opacity(0.3))
-                statItem(value: String(format: "%.0f", storageService.todayMinutes), label: "MINUTES", accent: .cyan)
-                Divider()
-                    .frame(height: 30)
-                    .background(.cyan.opacity(0.3))
-                statItem(value: "\(storageService.todaySessions)", label: "SESSIONS", accent: .cyan)
-            }
-        }
-        .padding(.vertical, 12)
-        .background(FOATheme.cardBackground)
-        .clipShape(.rect(cornerRadius: 12))
-        .padding(.horizontal)
-        .padding(.bottom, 16)
+        .padding(.bottom, 20)
     }
 
     private var menuSheet: some View {
@@ -276,7 +192,7 @@ struct HomeView: View {
                 .padding(.bottom, 16)
 
             VStack(spacing: 4) {
-                menuRow(icon: "chart.bar.fill", title: "Player Stats & Schedule", color: .cyan) {
+                menuRow(icon: "chart.bar.fill", title: "Player Stats", color: .cyan) {
                     pendingDestination = .playerStats
                     showMenu = false
                 }
@@ -288,7 +204,7 @@ struct HomeView: View {
                     pendingDestination = .foaPlus
                     showMenu = false
                 }
-                menuRow(icon: "bell.badge.fill", title: "BYO Training Program", color: .green) {
+                menuRow(icon: "bell.badge.fill", title: "Technique Reminders", color: .green) {
                     pendingDestination = .reminders
                     showMenu = false
                 }
@@ -348,12 +264,11 @@ struct HomeView: View {
 
     }
 
-    private func statItem(value: String, label: String, accent: Color = FOATheme.gold) -> some View {
+    private func statItem(value: String, label: String) -> some View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.title2.bold())
-                .foregroundStyle(accent)
-                .contentTransition(.numericText())
+                .foregroundStyle(FOATheme.gold)
             Text(label)
                 .font(.caption2)
                 .fontWeight(.medium)

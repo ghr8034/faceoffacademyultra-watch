@@ -31,7 +31,7 @@
 			containerPortal = 105FC5722E9EAD3100EA8BCF /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = XXEB22527E540F69DC7E8BXX;
-			remoteInfo = FOAWidgetExtension /* FOAWidgetExtension */;
+			remoteInfo = FOAWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -62,14 +62,14 @@
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidgetExtension */;
+			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
 		};
 		XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = 105FC5792E9EAD3100EA8BCF /* FaceoffacademyultraClone2 */;
+			target = 105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -82,14 +82,14 @@
 				XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
 		};
-		105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */ = {
+		105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = FaceOffAcademyUltraTests;
+			path = FaceOffAcademyCloneTests;
 			sourceTree = "<group>";
 		};
-		105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */ = {
+		105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = FaceOffAcademyUltraUITests;
+			path = FaceOffAcademyCloneUITests;
 			sourceTree = "<group>";
 		};
 		XX795D02D2B0E97614FD6BXX /* FOAWidget */ = {
@@ -139,8 +139,8 @@
 			isa = PBXGroup;
 			children = (
 				105FC57C2E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
-				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */,
-				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */,
+				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */,
+				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */,
 				105FC57B2E9EAD3100EA8BCF /* Products */,
 				XX795D02D2B0E97614FD6BXX /* FOAWidget */,
 			);
@@ -160,9 +160,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		105FC5792E9EAD3100EA8BCF /* FaceoffacademyultraClone2 */ = {
+		105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 105FC59D2E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2" */;
+			buildConfigurationList = 105FC59D2E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */;
 			buildPhases = (
 				105FC5762E9EAD3100EA8BCF /* Sources */,
 				105FC5772E9EAD3100EA8BCF /* Frameworks */,
@@ -177,17 +177,17 @@
 			fileSystemSynchronizedGroups = (
 				105FC57C2E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
 			);
-			name = FaceoffacademyultraClone2;
+			name = FaceOffAcademyUltra;
 			packageProductDependencies = (
 				XX1C9FF110ABBCE8BF456CXX /* Supabase */,
 			);
-			productName = FaceoffacademyultraClone2;
+			productName = FaceOffAcademyUltra;
 			productReference = 105FC57A2E9EAD3100EA8BCF /* FaceOffAcademyUltra.app */;
 			productType = "com.apple.product-type.application";
 		};
-		105FC5882E9EAD3200EA8BCF /* FaceoffacademyultraClone2Tests */ = {
+		105FC5882E9EAD3200EA8BCF /* FaceOffAcademyUltra */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 105FC5A02E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2Tests" */;
+			buildConfigurationList = 105FC5A02E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */;
 			buildPhases = (
 				105FC5852E9EAD3200EA8BCF /* Sources */,
 				105FC5862E9EAD3200EA8BCF /* Frameworks */,
@@ -199,18 +199,18 @@
 				105FC58B2E9EAD3200EA8BCF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */,
+				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */,
 			);
-			name = FaceoffacademyultraClone2Tests;
+			name = FaceOffAcademyUltra;
 			packageProductDependencies = (
 			);
-			productName = FaceoffacademyultraClone2Tests;
+			productName = FaceOffAcademyUltra;
 			productReference = 105FC5892E9EAD3200EA8BCF /* FaceOffAcademyUltraTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		105FC5922E9EAD3200EA8BCF /* FaceoffacademyultraClone2UITests */ = {
+		105FC5922E9EAD3200EA8BCF /* FaceOffAcademyUltra */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 105FC5A32E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2UITests" */;
+			buildConfigurationList = 105FC5A32E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */;
 			buildPhases = (
 				105FC58F2E9EAD3200EA8BCF /* Sources */,
 				105FC5902E9EAD3200EA8BCF /* Frameworks */,
@@ -222,18 +222,18 @@
 				105FC5952E9EAD3200EA8BCF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */,
+				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */,
 			);
-			name = FaceoffacademyultraClone2UITests;
+			name = FaceOffAcademyUltra;
 			packageProductDependencies = (
 			);
-			productName = FaceoffacademyultraClone2UITests;
+			productName = FaceOffAcademyUltra;
 			productReference = 105FC5932E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		XXEB22527E540F69DC7E8BXX /* FOAWidgetExtension */ = {
+		XXEB22527E540F69DC7E8BXX /* FOAWidget */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidgetExtension" */;
+			buildConfigurationList = XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */;
 			buildPhases = (
 				XXE0FD6AFA7551401BFCEBXX /* Sources */,
 				XX75B8358D2242CEB782C5XX /* Frameworks */,
@@ -243,8 +243,8 @@
 			);
 			dependencies = (
 			);
-			name = FOAWidgetExtension;
-			productName = FOAWidgetExtension;
+			name = FOAWidget;
+			productName = FOAWidget;
 			productReference = XX234FA3661989C62E28B1XX /* FOAWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 			fileSystemSynchronizedGroups = (
@@ -274,7 +274,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 105FC5752E9EAD3100EA8BCF /* Build configuration list for PBXProject "FaceoffacademyultraClone2" */;
+			buildConfigurationList = 105FC5752E9EAD3100EA8BCF /* Build configuration list for PBXProject "FaceOffAcademyUltra" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -288,10 +288,10 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				105FC5792E9EAD3100EA8BCF /* FaceoffacademyultraClone2 */,
-				105FC5882E9EAD3200EA8BCF /* FaceoffacademyultraClone2Tests */,
-				105FC5922E9EAD3200EA8BCF /* FaceoffacademyultraClone2UITests */,
-				XXEB22527E540F69DC7E8BXX /* FOAWidgetExtension */,
+				105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
+				105FC5882E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
+				105FC5922E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
+				XXEB22527E540F69DC7E8BXX /* FOAWidget */,
 			);
 			packageReferences = (
 				XX20EB7F6EA71E9F2E096CXX /* XCRemoteSwiftPackageReference "supabase-swift" */,
@@ -364,17 +364,17 @@
 /* Begin PBXTargetDependency section */
 		105FC58B2E9EAD3200EA8BCF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 105FC5792E9EAD3100EA8BCF /* FaceoffacademyultraClone2 */;
+			target = 105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */;
 			targetProxy = 105FC58A2E9EAD3200EA8BCF /* PBXContainerItemProxy */;
 		};
 		105FC5952E9EAD3200EA8BCF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 105FC5792E9EAD3100EA8BCF /* FaceoffacademyultraClone2 */;
+			target = 105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */;
 			targetProxy = 105FC5942E9EAD3200EA8BCF /* PBXContainerItemProxy */;
 		};
 		XXD859C83ED7B1F2648B7DXX /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidgetExtension */;
+			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
 			targetProxy = XX53A0184B76C68BEAC839XX /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -508,17 +508,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FaceOffAcademyUltra/FaceOffAcademyClone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "FaceOff Academy Ultra";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UIBackgroundModes = audio;
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "Add your game schedule to your calendar with reminders";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose photos to include on your stats share card";
@@ -529,8 +526,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPABASE_URL = "$(EXPO_PUBLIC_SUPABASE_URL)";
@@ -538,6 +535,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -550,20 +548,17 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FaceOffAcademyUltra/FaceOffAcademyClone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FaceOffAcademyUltra/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "FaceOff Academy Ultra";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCalendarsUsageDescription = "Add your game schedule to your calendar with reminders";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Record your faceoff drills for review and sharing";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record audio during your faceoff drills";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose photos to include on your stats share card";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -571,8 +566,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPABASE_URL = "$(EXPO_PUBLIC_SUPABASE_URL)";
@@ -580,6 +575,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -594,15 +590,16 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.tests";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyUltra.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyUltra";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyClone.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyClone";
 			};
 			name = Debug;
 		};
@@ -615,15 +612,16 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.tests";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyUltra.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyUltra";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyClone.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyClone";
 			};
 			name = Release;
 		};
@@ -634,15 +632,16 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.uitests";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = FaceOffAcademyUltra;
+				TEST_TARGET_NAME = FaceOffAcademyClone;
 			};
 			name = Debug;
 		};
@@ -653,15 +652,16 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.uitests";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = FaceOffAcademyUltra;
+				TEST_TARGET_NAME = FaceOffAcademyClone;
 			};
 			name = Release;
 		};
@@ -669,7 +669,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FOAWidget/FOAWidget.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.foawidget";
 				PRODUCT_NAME = FOAWidget;
 				SWIFT_VERSION = 5.0;
 				SDKROOT = iphoneos;
@@ -677,13 +677,12 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FOAWidget/Info.plist;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_NAME)";
 			};
@@ -693,7 +692,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FOAWidget/FOAWidget.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademy-clone.foawidget";
 				PRODUCT_NAME = FOAWidget;
 				SWIFT_VERSION = 5.0;
 				SDKROOT = iphoneos;
@@ -701,13 +700,12 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FOAWidget/Info.plist;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_NAME)";
 			};
@@ -716,7 +714,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		105FC5752E9EAD3100EA8BCF /* Build configuration list for PBXProject "FaceoffacademyultraClone2" */ = {
+		105FC5752E9EAD3100EA8BCF /* Build configuration list for PBXProject "FaceOffAcademyUltra" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				105FC59B2E9EAD3200EA8BCF /* Debug */,
@@ -725,7 +723,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		105FC59D2E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2" */ = {
+		105FC59D2E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				105FC59E2E9EAD3200EA8BCF /* Debug */,
@@ -734,7 +732,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		105FC5A02E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2Tests" */ = {
+		105FC5A02E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				105FC5A12E9EAD3200EA8BCF /* Debug */,
@@ -743,7 +741,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		105FC5A32E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceoffacademyultraClone2UITests" */ = {
+		105FC5A32E9EAD3200EA8BCF /* Build configuration list for PBXNativeTarget "FaceOffAcademyUltra" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				105FC5A42E9EAD3200EA8BCF /* Debug */,
@@ -752,7 +750,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidgetExtension" */ = {
+		XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				XXA1C24ED1A751A3412D4FXX /* Debug */,

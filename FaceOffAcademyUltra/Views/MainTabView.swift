@@ -5,7 +5,6 @@ struct MainTabView: View {
     let storageService: StorageService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
-    let inAppMessageService: InAppMessageService
     @State private var selectedTab: Tab = .home
     @State private var audioService = AudioService()
 
@@ -21,13 +20,12 @@ struct MainTabView: View {
                     storageService: storageService,
                     pushService: pushService,
                     supabaseService: supabaseService,
-                    audioService: audioService,
-                    inAppMessageService: inAppMessageService
+                    audioService: audioService
                 )
             }
 
             SwiftUI.Tab("Game Day", systemImage: "sportscourt.fill", value: Tab.gameDay) {
-                GameDayView(pushService: pushService)
+                GameDayView()
             }
 
             SwiftUI.Tab("Leaderboard", systemImage: "trophy.fill", value: Tab.leaderboard) {
