@@ -28,7 +28,7 @@ struct RootView: View {
                     }
                 }
             } else if showSignUp {
-                SignUpView(authService: authService, storageService: storageService) {
+                SignUpView(authService: authService, storageService: storageService, supabaseService: supabaseService) {
                     withAnimation(.spring(duration: 0.5)) {}
                 } onSwitchToSignIn: {
                     withAnimation(.spring(duration: 0.4)) {

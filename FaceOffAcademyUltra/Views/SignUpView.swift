@@ -3,6 +3,7 @@ import SwiftUI
 struct SignUpView: View {
     let authService: AuthService
     let storageService: StorageService
+    let supabaseService: SupabaseService
     var onSignUpComplete: () -> Void
     var onSwitchToSignIn: () -> Void
 
@@ -317,6 +318,7 @@ struct SignUpView: View {
                     profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
                     profile.graduationYear = graduationYear
                     storageService.saveProfile(profile)
+                    await supabaseService.syncPlayerProfile(email: profile.email, profile: profile)
                     onSignUpComplete()
                 }
             }

@@ -260,14 +260,20 @@ class AuthService {
 
     private func parseAuthError(_ error: Error) -> String {
         let message = error.localizedDescription.lowercased()
-        if message.contains("invalid login") || message.contains("invalid credentials") {
+        let mirrorDesc = String(describing: error).lowercased()
+        let combined = message + " " + mirrorDesc
+        if combined.contains("rate limit") || combined.contains("rate_limit") || combined.contains("429") || combined.contains("too many requests") {
+            return "Too many sign-up attempts. Please wait a few minutes and try again."
+        } else if combined.contains("invalid login") || combined.contains("invalid credentials") {
             return "Incorrect email or password."
-        } else if message.contains("already registered") || message.contains("already exists") {
+        } else if combined.contains("already registered") || combined.contains("already exists") {
             return "An account with this email already exists."
-        } else if message.contains("email not confirmed") {
+        } else if combined.contains("email not confirmed") {
             return "Please verify your email before signing in."
-        } else if message.contains("network") || message.contains("connection") {
+        } else if combined.contains("network") || combined.contains("connection") || combined.contains("could not connect") {
             return "Network error. Please check your connection."
+        } else if combined.contains("weak password") || combined.contains("password") && combined.contains("too short") {
+            return "Password is too weak. Please use at least 6 characters."
         }
         return "Something went wrong. Please try again."
     }
