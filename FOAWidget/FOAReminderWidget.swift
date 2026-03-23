@@ -12,7 +12,7 @@ nonisolated struct FOAReminderEntry: TimelineEntry {
 }
 
 nonisolated struct FOAReminderProvider: TimelineProvider {
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
+    private let defaults = UserDefaults.standard
 
     func placeholder(in context: Context) -> FOAReminderEntry {
         FOAReminderEntry(date: .now, technique: "Clamp", icon: "hand.raised.fill", tip: "Focus on getting ball stop to the ball", reminderTime: nil, reminderCount: 3, isEmpty: false)
@@ -29,11 +29,11 @@ nonisolated struct FOAReminderProvider: TimelineProvider {
     }
 
     private func readEntry() -> FOAReminderEntry {
-        let technique = shared?.string(forKey: "widget_reminderTechnique")
-        let icon = shared?.string(forKey: "widget_reminderIcon") ?? "bell.fill"
-        let tip = shared?.string(forKey: "widget_reminderTip") ?? ""
-        let count = shared?.integer(forKey: "widget_reminderCount") ?? 0
-        let timeInterval = shared?.double(forKey: "widget_reminderTime")
+        let technique = defaults.string(forKey: "widget_reminderTechnique")
+        let icon = defaults.string(forKey: "widget_reminderIcon") ?? "bell.fill"
+        let tip = defaults.string(forKey: "widget_reminderTip") ?? ""
+        let count = defaults.integer(forKey: "widget_reminderCount")
+        let timeInterval: Double? = defaults.object(forKey: "widget_reminderTime") as? Double
         let reminderTime = timeInterval.map { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } ?? nil
 
         if let technique {

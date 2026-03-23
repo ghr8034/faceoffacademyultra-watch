@@ -10,7 +10,7 @@ nonisolated struct FOAStatsEntry: TimelineEntry {
 }
 
 nonisolated struct FOAProvider: TimelineProvider {
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
+    private let defaults = UserDefaults.standard
 
     func placeholder(in context: Context) -> FOAStatsEntry {
         FOAStatsEntry(date: .now, totalReps: 250, totalMinutes: 45, totalSessions: 12, weekSessions: 3)
@@ -27,10 +27,10 @@ nonisolated struct FOAProvider: TimelineProvider {
     }
 
     private func readEntry() -> FOAStatsEntry {
-        let reps = shared?.integer(forKey: "widget_totalReps") ?? 0
-        let mins = shared?.integer(forKey: "widget_totalMinutes") ?? 0
-        let sessions = shared?.integer(forKey: "widget_totalSessions") ?? 0
-        let week = shared?.integer(forKey: "widget_weekSessions") ?? 0
+        let reps = defaults.integer(forKey: "widget_totalReps")
+        let mins = defaults.integer(forKey: "widget_totalMinutes")
+        let sessions = defaults.integer(forKey: "widget_totalSessions")
+        let week = defaults.integer(forKey: "widget_weekSessions")
         return FOAStatsEntry(date: .now, totalReps: reps, totalMinutes: mins, totalSessions: sessions, weekSessions: week)
     }
 }

@@ -11,7 +11,7 @@ class StorageService {
     private let sessionsKey = "drillSessions"
     private let profileKey = "userProfile"
     private let settingsKey = "drillSettings"
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
+    private let defaults = UserDefaults.standard
 
     init() {
         loadAll()
@@ -89,10 +89,10 @@ class StorageService {
     private func syncWidget() {
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         let weekSessions = sessions.filter { $0.date > weekAgo }.count
-        shared?.set(profile.totalReps, forKey: "widget_totalReps")
-        shared?.set(Int(profile.totalPracticeMinutes), forKey: "widget_totalMinutes")
-        shared?.set(sessions.count, forKey: "widget_totalSessions")
-        shared?.set(weekSessions, forKey: "widget_weekSessions")
+        defaults.set(profile.totalReps, forKey: "widget_totalReps")
+        defaults.set(Int(profile.totalPracticeMinutes), forKey: "widget_totalMinutes")
+        defaults.set(sessions.count, forKey: "widget_totalSessions")
+        defaults.set(weekSessions, forKey: "widget_weekSessions")
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

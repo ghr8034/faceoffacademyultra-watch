@@ -506,7 +506,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = FaceOffAcademyUltra/FaceOffAcademyClone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -546,7 +545,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = FaceOffAcademyUltra/FaceOffAcademyClone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -668,7 +666,6 @@
 		XXA1C24ED1A751A3412D4FXX /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = FOAWidget/FOAWidget.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
 				PRODUCT_NAME = FOAWidget;
 				SWIFT_VERSION = 5.0;
@@ -691,7 +688,6 @@
 		XXD40B60A37FBF2A67126BXX /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = FOAWidget/FOAWidget.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
 				PRODUCT_NAME = FOAWidget;
 				SWIFT_VERSION = 5.0;

@@ -7,7 +7,7 @@ import WidgetKit
 class ReminderService {
     var reminders: [TechniqueReminder] = []
     
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
+    private let defaults = UserDefaults.standard
     private let remindersKey = "techniqueReminders"
     
     init() {
@@ -15,7 +15,7 @@ class ReminderService {
     }
     
     func loadReminders() {
-        if let data = shared?.data(forKey: remindersKey),
+        if let data = defaults.data(forKey: remindersKey),
            let decoded = try? JSONDecoder().decode([TechniqueReminder].self, from: data) {
             reminders = decoded
         }
@@ -50,7 +50,7 @@ class ReminderService {
     
     private func persistAndSync() {
         if let data = try? JSONEncoder().encode(reminders) {
-            shared?.set(data, forKey: remindersKey)
+            defaults.set(data, forKey: remindersKey)
         }
         syncWidgetData()
         WidgetCenter.shared.reloadTimelines(ofKind: "FOAReminderWidget")
@@ -62,22 +62,22 @@ class ReminderService {
         let todayReminders = activeReminders.filter { $0.daysOfWeek.contains(todayWeekday) }
         
         if let next = todayReminders.sorted(by: { $0.reminderTime < $1.reminderTime }).first {
-            shared?.set(next.technique.rawValue, forKey: "widget_reminderTechnique")
-            shared?.set(next.technique.icon, forKey: "widget_reminderIcon")
-            shared?.set(next.technique.tip, forKey: "widget_reminderTip")
-            shared?.set(next.reminderTime.timeIntervalSince1970, forKey: "widget_reminderTime")
+            defaults.set(next.technique.rawValue, forKey: "widget_reminderTechnique")
+            defaults.set(next.technique.icon, forKey: "widget_reminderIcon")
+            defaults.set(next.technique.tip, forKey: "widget_reminderTip")
+            defaults.set(next.reminderTime.timeIntervalSince1970, forKey: "widget_reminderTime")
         } else if let first = activeReminders.first {
-            shared?.set(first.technique.rawValue, forKey: "widget_reminderTechnique")
-            shared?.set(first.technique.icon, forKey: "widget_reminderIcon")
-            shared?.set(first.technique.tip, forKey: "widget_reminderTip")
-            shared?.set(first.reminderTime.timeIntervalSince1970, forKey: "widget_reminderTime")
+            defaults.set(first.technique.rawValue, forKey: "widget_reminderTechnique")
+            defaults.set(first.technique.icon, forKey: "widget_reminderIcon")
+            defaults.set(first.technique.tip, forKey: "widget_reminderTip")
+            defaults.set(first.reminderTime.timeIntervalSince1970, forKey: "widget_reminderTime")
         } else {
-            shared?.removeObject(forKey: "widget_reminderTechnique")
-            shared?.removeObject(forKey: "widget_reminderIcon")
-            shared?.removeObject(forKey: "widget_reminderTip")
-            shared?.removeObject(forKey: "widget_reminderTime")
+            defaults.removeObject(forKey: "widget_reminderTechnique")
+            defaults.removeObject(forKey: "widget_reminderIcon")
+            defaults.removeObject(forKey: "widget_reminderTip")
+            defaults.removeObject(forKey: "widget_reminderTime")
         }
-        shared?.set(activeReminders.count, forKey: "widget_reminderCount")
+        defaults.set(activeReminders.count, forKey: "widget_reminderCount")
     }
     
     private func scheduleNotification(for reminder: TechniqueReminder) {

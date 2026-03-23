@@ -1,20 +1,17 @@
 # Fix TestFlight install failure (App Group entitlement mismatch)
 
 ## Problem
-Build 105 fails to install from TestFlight because the App Groups entitlement uses an identifier (`group.app.rork.faceoffacademy`) that doesn't match your app's bundle ID and likely isn't registered in your provisioning profile.
+Build 105+ fails to install from TestFlight because the App Groups entitlement references an App Group ID that isn't registered in the Apple Developer portal, causing a provisioning profile mismatch.
 
-## Fix
-Update the App Group identifier everywhere to match your actual bundle ID pattern:
-
-- **Old:** `group.app.rork.faceoffacademy`
-- **New:** `group.app.rork.faceoffacademyultra-clone2`
+## Fix (v2) — Remove App Groups entirely
+Previous fix (renaming the group ID) didn't resolve it because the group still isn't registered. New approach: remove App Groups from both entitlements files and switch all shared UserDefaults to standard UserDefaults.
 
 ### Files updated:
-- [x] **App entitlements file** — changed the App Group ID
-- [x] **Widget entitlements file** — changed the App Group ID to match
-- [x] **StorageService** — updated the shared UserDefaults suite name
-- [x] **ReminderService** — updated the shared UserDefaults suite name
-- [x] **Widget stats provider** — updated the shared UserDefaults suite name
-- [x] **Widget reminder provider** — updated the shared UserDefaults suite name
+- [x] **App entitlements file** — removed App Groups capability
+- [x] **Widget entitlements file** — removed App Groups capability
+- [x] **StorageService** — switched from shared suite to UserDefaults.standard
+- [x] **ReminderService** — switched from shared suite to UserDefaults.standard
+- [x] **Widget stats provider** — switched from shared suite to UserDefaults.standard
+- [x] **Widget reminder provider** — switched from shared suite to UserDefaults.standard
 
-This ensures the App Group matches your bundle ID and will be automatically provisioned correctly by Xcode's automatic signing, allowing the app to install from TestFlight.
+Note: Widgets won't receive live data from the app (they run in a separate process with a separate UserDefaults). They will show placeholder data. To restore live widget data in the future, register the App Group in Apple Developer portal and re-add the entitlement.
