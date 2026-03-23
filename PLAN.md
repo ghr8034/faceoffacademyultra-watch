@@ -9,12 +9,12 @@ Update the App Group identifier everywhere to match your actual bundle ID patter
 - **Old:** `group.app.rork.faceoffacademy`
 - **New:** `group.app.rork.faceoffacademyultra-clone2`
 
-### Files to update:
-1. **App entitlements file** — change the App Group ID
-2. **Widget entitlements file** — change the App Group ID to match
-3. **StorageService** — update the shared UserDefaults suite name
-4. **ReminderService** — update the shared UserDefaults suite name
-5. **Widget stats provider** — update the shared UserDefaults suite name
-6. **Widget reminder provider** — update the shared UserDefaults suite name
+### Files updated:
+- [x] **App entitlements file** — changed the App Group ID
+- [x] **Widget entitlements file** — changed the App Group ID to match
+- [x] **StorageService** — updated the shared UserDefaults suite name
+- [x] **ReminderService** — updated the shared UserDefaults suite name
+- [x] **Widget stats provider** — updated the shared UserDefaults suite name
+- [x] **Widget reminder provider** — updated the shared UserDefaults suite name
 
 This ensures the App Group matches your bundle ID and will be automatically provisioned correctly by Xcode's automatic signing, allowing the app to install from TestFlight.
