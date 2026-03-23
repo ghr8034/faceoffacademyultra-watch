@@ -95,6 +95,17 @@ class AuthService {
         }
     }
 
+    func deleteAccount() async {
+        do {
+            try await supabase.auth.signOut()
+        } catch {}
+        isAuthenticated = false
+        isEmailVerified = false
+        currentUserEmail = ""
+        errorMessage = nil
+        pendingSignUpPassword = ""
+    }
+
     func signOut() {
         Task {
             try? await supabase.auth.signOut()

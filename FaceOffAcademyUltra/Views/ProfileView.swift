@@ -18,6 +18,8 @@ struct ProfileView: View {
     @State private var contactEmail: String = ""
     @State private var highlightLinks: [String] = ["", "", ""]
     @State private var showSignOutConfirmation: Bool = false
+    @State private var showDeleteConfirmation: Bool = false
+    @State private var isDeletingAccount: Bool = false
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
@@ -61,6 +63,7 @@ struct ProfileView: View {
                         highlightTapesSection
                         statsSection
                         signOutSection
+                        deleteAccountSection
                     }
                     .padding()
                 }
@@ -101,6 +104,15 @@ struct ProfileView: View {
                 }
             } message: {
                 Text("Are you sure you want to sign out?")
+            }
+            .confirmationDialog("Delete Account", isPresented: $showDeleteConfirmation) {
+                Button("Delete Account", role: .destructive) {
+                    Task {
+                        await performDeleteAccount()
+                    }
+                }
+            } message: {
+                Text("This will permanently delete all your data including profile, sessions, and leaderboard stats. This action cannot be undone.")
             }
         }
     }
@@ -274,6 +286,29 @@ struct ProfileView: View {
         }
     }
 
+    private var deleteAccountSection: some View {
+        Button {
+            showDeleteConfirmation = true
+        } label: {
+            HStack(spacing: 8) {
+                if isDeletingAccount {
+                    ProgressView()
+                        .tint(.red)
+                } else {
+                    Image(systemName: "trash.fill")
+                }
+                Text("Delete Account")
+            }
+            .font(.subheadline.bold())
+            .foregroundStyle(.red)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(.red.opacity(0.1))
+            .clipShape(.rect(cornerRadius: 12))
+        }
+        .disabled(isDeletingAccount)
+    }
+
     private var signOutSection: some View {
         Button {
             showSignOutConfirmation = true
@@ -358,6 +393,15 @@ struct ProfileView: View {
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         let count = storageService.sessions.filter { $0.date > weekAgo }.count
         return "\(count)"
+    }
+
+    private func performDeleteAccount() async {
+        isDeletingAccount = true
+        let email = authService.currentUserEmail
+        let _ = await supabaseService.deleteUserData(email: email)
+        storageService.clearAllData()
+        await authService.deleteAccount()
+        isDeletingAccount = false
     }
 
     private func saveProfile() {

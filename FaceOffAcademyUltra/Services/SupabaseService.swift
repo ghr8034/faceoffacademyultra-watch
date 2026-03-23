@@ -182,6 +182,33 @@ class SupabaseService {
         }
     }
 
+    func deleteUserData(email: String) async -> Bool {
+        do {
+            try await supabase
+                .from("player_profiles")
+                .delete()
+                .eq("user_email", value: email)
+                .execute()
+
+            try await supabase
+                .from("leaderboard")
+                .delete()
+                .eq("user_email", value: email)
+                .execute()
+
+            try await supabase
+                .from("drill_sessions")
+                .delete()
+                .eq("user_email", value: email)
+                .execute()
+
+            return true
+        } catch {
+            errorMessage = "Failed to delete user data: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     func fetchPlayerProfiles() async {
         isLoading = true
         defer { isLoading = false }

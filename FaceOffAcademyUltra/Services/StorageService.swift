@@ -71,6 +71,16 @@ class StorageService {
         }
     }
 
+    func clearAllData() {
+        sessions = []
+        profile = UserProfile()
+        savedSettings = DrillSettings()
+        UserDefaults.standard.removeObject(forKey: sessionsKey)
+        UserDefaults.standard.removeObject(forKey: profileKey)
+        UserDefaults.standard.removeObject(forKey: settingsKey)
+        syncWidget()
+    }
+
     private func syncWidget() {
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         let weekSessions = sessions.filter { $0.date > weekAgo }.count
