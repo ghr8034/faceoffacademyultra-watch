@@ -27,7 +27,13 @@ class AuthService {
         do {
             let session = try await supabase.auth.session
             currentUserEmail = session.user.email ?? ""
-            isEmailVerified = session.user.emailConfirmedAt != nil
+            let confirmedFromSession = session.user.emailConfirmedAt != nil
+            if confirmedFromSession {
+                isEmailVerified = true
+            } else {
+                let user = try await supabase.auth.user()
+                isEmailVerified = user.emailConfirmedAt != nil
+            }
             isAuthenticated = true
         } catch {
             isAuthenticated = false
@@ -79,7 +85,7 @@ class AuthService {
                 password: password
             )
             currentUserEmail = session.user.email ?? trimmedEmail
-            isEmailVerified = session.user.emailConfirmedAt != nil
+            isEmailVerified = true
             isAuthenticated = true
             pendingSignUpPassword = ""
             return true
