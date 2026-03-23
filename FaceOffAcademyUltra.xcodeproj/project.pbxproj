@@ -82,14 +82,14 @@
 				XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
 		};
-		105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */ = {
+		105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = FaceOffAcademyCloneTests;
+			path = FaceOffAcademyUltraTests;
 			sourceTree = "<group>";
 		};
-		105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */ = {
+		105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = FaceOffAcademyCloneUITests;
+			path = FaceOffAcademyUltraUITests;
 			sourceTree = "<group>";
 		};
 		XX795D02D2B0E97614FD6BXX /* FOAWidget */ = {
@@ -139,8 +139,8 @@
 			isa = PBXGroup;
 			children = (
 				105FC57C2E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
-				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */,
-				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */,
+				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */,
+				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */,
 				105FC57B2E9EAD3100EA8BCF /* Products */,
 				XX795D02D2B0E97614FD6BXX /* FOAWidget */,
 			);
@@ -199,7 +199,7 @@
 				105FC58B2E9EAD3200EA8BCF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyCloneTests */,
+				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */,
 			);
 			name = FaceOffAcademyUltra;
 			packageProductDependencies = (
@@ -222,7 +222,7 @@
 				105FC5952E9EAD3200EA8BCF /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyCloneUITests */,
+				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */,
 			);
 			name = FaceOffAcademyUltra;
 			packageProductDependencies = (
@@ -599,7 +599,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyClone.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyClone";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyUltra.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyUltra";
 			};
 			name = Debug;
 		};
@@ -621,7 +621,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyClone.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyClone";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FaceOffAcademyUltra.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FaceOffAcademyUltra";
 			};
 			name = Release;
 		};
@@ -641,7 +641,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = FaceOffAcademyClone;
+				TEST_TARGET_NAME = FaceOffAcademyUltra;
 			};
 			name = Debug;
 		};
@@ -661,7 +661,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = FaceOffAcademyClone;
+				TEST_TARGET_NAME = FaceOffAcademyUltra;
 			};
 			name = Release;
 		};
