@@ -137,7 +137,9 @@ struct EmailVerificationView: View {
 
     private var signOutButton: some View {
         Button {
-            authService.signOut()
+            Task {
+                await authService.signOut()
+            }
         } label: {
             Text("Use a different email")
                 .font(.subheadline)
