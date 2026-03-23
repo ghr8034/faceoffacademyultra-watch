@@ -33,6 +33,7 @@ struct RootView: View {
                 SignUpView(
                     authService: authService,
                     storageService: storageService,
+                    supabaseService: supabaseService,
                     onSignUpComplete: {
                         withAnimation(.easeInOut(duration: 0.4)) {}
                     },

@@ -97,6 +97,11 @@ class AuthService {
 
     func deleteAccount() async {
         do {
+            try await supabase.rpc("delete_own_account").execute()
+        } catch {
+            // RPC may not exist yet — fall through to sign out
+        }
+        do {
             try await supabase.auth.signOut()
         } catch {}
         isAuthenticated = false

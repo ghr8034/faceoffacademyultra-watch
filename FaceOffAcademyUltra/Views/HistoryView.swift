@@ -103,11 +103,9 @@ struct HistoryView: View {
     private func deleteSessionsInGroup(dateString: String, offsets: IndexSet) {
         let group = groupedSessions.first { $0.key == dateString }
         guard let sessions = group?.value else { return }
-        for offset in offsets {
-            if let globalIndex = storageService.sessions.firstIndex(where: { $0.id == sessions[offset].id }) {
-                storageService.sessions.remove(at: globalIndex)
-            }
-        }
+        let idsToRemove = offsets.map { sessions[$0].id }
+        storageService.sessions.removeAll { idsToRemove.contains($0.id) }
+        storageService.persistSessionsAfterDelete()
     }
 
     private func formatDuration(_ seconds: Double) -> String {

@@ -30,11 +30,16 @@ class GameDayViewModel {
     }
 
     var seasonStartDate: Date {
+        let now = Date()
+        let year = Calendar.current.component(.year, from: now)
+        let month = Calendar.current.component(.month, from: now)
+        let seasonYear = month >= 8 ? year + 1 : year
         var components = DateComponents()
-        components.year = 2025
+        components.year = seasonYear
         components.month = 2
         components.day = 1
-        return Calendar.current.date(from: components) ?? Date()
+        let startDate = Calendar.current.date(from: components) ?? now
+        return startDate > now ? Calendar.current.date(from: DateComponents(year: seasonYear - 1, month: 2, day: 1)) ?? now : startDate
     }
 
     var canGoForward: Bool {

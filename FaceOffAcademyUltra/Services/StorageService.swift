@@ -59,6 +59,11 @@ class StorageService {
         persistSessions()
     }
 
+    func persistSessionsAfterDelete() {
+        persistSessions()
+        syncWidget()
+    }
+
     private func persistSessions() {
         if let data = try? JSONEncoder().encode(sessions) {
             UserDefaults.standard.set(data, forKey: sessionsKey)
