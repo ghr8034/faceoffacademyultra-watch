@@ -97,6 +97,9 @@ class AuthService {
 
     func deleteAccount() async {
         do {
+            try await supabase.rpc("delete_own_account").execute()
+        } catch {}
+        do {
             try await supabase.auth.signOut()
         } catch {}
         isAuthenticated = false
@@ -108,7 +111,9 @@ class AuthService {
 
     func signOut() {
         Task {
-            try? await supabase.auth.signOut()
+            do {
+                try await supabase.auth.signOut()
+            } catch {}
         }
         isAuthenticated = false
         isEmailVerified = false

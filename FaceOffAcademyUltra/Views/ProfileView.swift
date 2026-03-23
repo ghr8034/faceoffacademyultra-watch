@@ -20,6 +20,7 @@ struct ProfileView: View {
     @State private var showSignOutConfirmation: Bool = false
     @State private var showDeleteConfirmation: Bool = false
     @State private var isDeletingAccount: Bool = false
+    @State private var deleteError: String? = nil
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
@@ -287,26 +288,35 @@ struct ProfileView: View {
     }
 
     private var deleteAccountSection: some View {
-        Button {
-            showDeleteConfirmation = true
-        } label: {
-            HStack(spacing: 8) {
-                if isDeletingAccount {
-                    ProgressView()
-                        .tint(.red)
-                } else {
-                    Image(systemName: "trash.fill")
-                }
-                Text("Delete Account")
+        VStack(spacing: 8) {
+            if let deleteError {
+                Text(deleteError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
             }
-            .font(.subheadline.bold())
-            .foregroundStyle(.red)
-            .frame(maxWidth: .infinity)
-            .frame(height: 48)
-            .background(.red.opacity(0.1))
-            .clipShape(.rect(cornerRadius: 12))
+
+            Button {
+                showDeleteConfirmation = true
+            } label: {
+                HStack(spacing: 8) {
+                    if isDeletingAccount {
+                        ProgressView()
+                            .tint(.red)
+                    } else {
+                        Image(systemName: "trash.fill")
+                    }
+                    Text("Delete Account")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(.red.opacity(0.1))
+                .clipShape(.rect(cornerRadius: 12))
+            }
+            .disabled(isDeletingAccount)
         }
-        .disabled(isDeletingAccount)
     }
 
     private var signOutSection: some View {
@@ -397,8 +407,14 @@ struct ProfileView: View {
 
     private func performDeleteAccount() async {
         isDeletingAccount = true
+        deleteError = nil
         let email = authService.currentUserEmail
-        let _ = await supabaseService.deleteUserData(email: email)
+        let success = await supabaseService.deleteUserData(email: email)
+        if !success {
+            deleteError = "Failed to delete some account data. Please try again."
+            isDeletingAccount = false
+            return
+        }
         storageService.clearAllData()
         await authService.deleteAccount()
         isDeletingAccount = false
