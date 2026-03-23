@@ -11,7 +11,7 @@ class StorageService {
     private let sessionsKey = "drillSessions"
     private let profileKey = "userProfile"
     private let settingsKey = "drillSettings"
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
+    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
 
     init() {
         loadAll()

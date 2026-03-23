@@ -7,7 +7,7 @@ import WidgetKit
 class ReminderService {
     var reminders: [TechniqueReminder] = []
     
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
+    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
     private let remindersKey = "techniqueReminders"
     
     init() {

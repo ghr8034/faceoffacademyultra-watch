@@ -12,7 +12,7 @@ nonisolated struct FOAReminderEntry: TimelineEntry {
 }
 
 nonisolated struct FOAReminderProvider: TimelineProvider {
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
+    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
 
     func placeholder(in context: Context) -> FOAReminderEntry {
         FOAReminderEntry(date: .now, technique: "Clamp", icon: "hand.raised.fill", tip: "Focus on getting ball stop to the ball", reminderTime: nil, reminderCount: 3, isEmpty: false)

@@ -10,7 +10,7 @@ nonisolated struct FOAStatsEntry: TimelineEntry {
 }
 
 nonisolated struct FOAProvider: TimelineProvider {
-    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademy")
+    private let shared = UserDefaults(suiteName: "group.app.rork.faceoffacademyultra-clone2")
 
     func placeholder(in context: Context) -> FOAStatsEntry {
         FOAStatsEntry(date: .now, totalReps: 250, totalMinutes: 45, totalSessions: 12, weekSessions: 3)
