@@ -31,12 +31,26 @@ class AuthService {
             if confirmedFromSession {
                 isEmailVerified = true
             } else {
-                let user = try await supabase.auth.user()
-                isEmailVerified = user.emailConfirmedAt != nil
+                do {
+                    let user = try await supabase.auth.user()
+                    isEmailVerified = user.emailConfirmedAt != nil
+                } catch {
+                    isEmailVerified = confirmedFromSession
+                }
             }
             isAuthenticated = true
         } catch {
-            isAuthenticated = false
+            do {
+                try await supabase.auth.refreshSession()
+                let session = try await supabase.auth.session
+                currentUserEmail = session.user.email ?? ""
+                isEmailVerified = session.user.emailConfirmedAt != nil
+                isAuthenticated = true
+            } catch {
+                isAuthenticated = false
+                isEmailVerified = false
+                currentUserEmail = ""
+            }
         }
     }
 
@@ -79,13 +93,18 @@ class AuthService {
 
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
+        guard !trimmedEmail.isEmpty, !password.isEmpty else {
+            errorMessage = "Please enter your email and password."
+            return false
+        }
+
         do {
             let session = try await supabase.auth.signIn(
                 email: trimmedEmail,
                 password: password
             )
             currentUserEmail = session.user.email ?? trimmedEmail
-            isEmailVerified = true
+            isEmailVerified = session.user.emailConfirmedAt != nil
             isAuthenticated = true
             pendingSignUpPassword = ""
             return true
@@ -113,7 +132,7 @@ class AuthService {
 
     func signOut() async {
         do {
-            try await supabase.auth.signOut()
+            try await supabase.auth.signOut(scope: .local)
         } catch {}
         isAuthenticated = false
         isEmailVerified = false
@@ -192,9 +211,11 @@ class AuthService {
             return "Please confirm your email before signing in."
         } else if message.contains("rate limit") || message.contains("too many requests") {
             return "Too many attempts. Please try again later."
-        } else if message.contains("network") || message.contains("connection") {
+        } else if message.contains("network") || message.contains("connection") || message.contains("offline") || message.contains("timed out") {
             return "Network error. Please check your connection."
+        } else if message.contains("user not found") {
+            return "No account found with this email."
         }
-        return "Something went wrong. Please try again."
+        return "Login failed: \(error.localizedDescription)"
     }
 }
