@@ -93,37 +93,40 @@ nonisolated class GameDayService: Sendable {
         return components.url!
     }
 
+    // MARK: - Team color/info cache (populated from getLastGames)
+
+    private static let teamInfoCache = TeamInfoCache()
+
     // MARK: - Fetch Scores (main scoreboard)
 
     func fetchMatchups(for date: Date? = nil, division: NCAADivision = .d1, includeFaceoffs: Bool = false) async throws -> [GameMatchup] {
-        // Ensure conference cache is populated
-        await Self.conferenceCache.loadIfNeeded(division: division, service: self)
+        // Load conference and team info caches in parallel
+        async let confLoad: Void = Self.conferenceCache.loadIfNeeded(division: division, service: self)
+        async let teamLoad: Void = Self.teamInfoCache.loadIfNeeded(division: division, service: self)
+        _ = await (confLoad, teamLoad)
 
         let dateStr: String
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
         if let date {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd"
             dateStr = formatter.string(from: date)
         } else {
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd"
             dateStr = formatter.string(from: Date())
         }
 
-        // Try getLastGames first (returns recent games with full team info including colors)
-        let games = try await fetchLastGames(division: division)
+        // Always use getScores for the specific date (most reliable for any date)
+        let scoresGames = try await fetchScores(dateBegin: dateStr, division: division)
 
-        // Filter games for the requested date
-        let dateGames = games.filter { $0.date == dateStr }
-
-        if !dateGames.isEmpty {
-            return dateGames.map { mapLaxGameToMatchup($0, division: division) }
+        if !scoresGames.isEmpty {
+            return scoresGames.map { mapLaxGameToMatchup($0, division: division) }
                 .sorted(by: sortMatchups)
         }
 
-        // Fallback to getScores for other dates
-        let scoresGames = try await fetchScores(dateBegin: dateStr, division: division)
-        return scoresGames.map { mapLaxGameToMatchup($0, division: division) }
+        // If getScores returned empty, try getLastGames (has recent games with full team info)
+        let lastGames = try await fetchLastGames(division: division)
+        let dateGames = lastGames.filter { $0.date == dateStr }
+
+        return dateGames.map { mapLaxGameToMatchup($0, division: division) }
             .sorted(by: sortMatchups)
     }
 
@@ -275,8 +278,16 @@ nonisolated class GameDayService: Sendable {
         let homeTeamInfo = game.home_team?.first
         let awayTeamInfo = game.away_team?.first
 
-        let homeColor = colorFromHex(homeTeamInfo?.main_color ?? "888888")
-        let awayColor = colorFromHex(awayTeamInfo?.main_color ?? "888888")
+        // Get colors from embedded team info, or fall back to cached team info
+        let homeName = game.home_name ?? homeTeamInfo?.name ?? ""
+        let awayName = game.away_name ?? awayTeamInfo?.name ?? ""
+        let cachedHome = Self.teamInfoCache.info(for: homeName)
+        let cachedAway = Self.teamInfoCache.info(for: awayName)
+
+        let homeColorHex = homeTeamInfo?.main_color ?? cachedHome?.main_color ?? "888888"
+        let awayColorHex = awayTeamInfo?.main_color ?? cachedAway?.main_color ?? "888888"
+        let homeColor = colorFromHex(homeColorHex)
+        let awayColor = colorFromHex(awayColorHex)
 
         let homeWins = game.home_wins ?? homeTeamInfo?.wins ?? ""
         let homeLosses = game.home_losses ?? homeTeamInfo?.losses ?? ""
@@ -297,11 +308,13 @@ nonisolated class GameDayService: Sendable {
         default: gameState = "pre"
         }
 
-        // Conference names from embedded team info or cache
-        let homeConf = homeTeamInfo?.conference_name ??
-            Self.conferenceCache.name(for: game.home_conference_id ?? "", division: division)
-        let awayConf = awayTeamInfo?.conference_name ??
-            Self.conferenceCache.name(for: game.away_conference_id ?? "", division: division)
+        // Conference names from embedded team info, cached team info, or conference cache
+        let homeConf = homeTeamInfo?.conference_name
+            ?? cachedHome?.conference_name
+            ?? Self.conferenceCache.name(for: game.home_conference_id ?? "", division: division)
+        let awayConf = awayTeamInfo?.conference_name
+            ?? cachedAway?.conference_name
+            ?? Self.conferenceCache.name(for: game.away_conference_id ?? "", division: division)
 
         return GameMatchup(
             id: game.game_id,
@@ -415,5 +428,48 @@ private final class ConferenceCache: Sendable {
         lock.lock()
         defer { lock.unlock() }
         return _cache[division.laxDivisionId]?[id] ?? ""
+    }
+}
+
+// MARK: - Team Info Cache (colors, conference names from getLastGames)
+
+private final class TeamInfoCache: Sendable {
+    private let lock = NSLock()
+    private var _cache: [String: [String: LaxTeamInfo]] = [:] // division -> (team_name -> info)
+
+    func loadIfNeeded(division: NCAADivision, service: GameDayService) async {
+        let key = division.laxDivisionId
+        lock.lock()
+        let needsLoad = _cache[key] == nil
+        lock.unlock()
+
+        guard needsLoad else { return }
+
+        if let games = try? await service.fetchLastGames(division: division) {
+            var lookup: [String: LaxTeamInfo] = [:]
+            for game in games {
+                if let homeInfo = game.home_team?.first {
+                    lookup[homeInfo.name.lowercased()] = homeInfo
+                }
+                if let awayInfo = game.away_team?.first {
+                    lookup[awayInfo.name.lowercased()] = awayInfo
+                }
+            }
+            lock.lock()
+            _cache[key] = lookup
+            lock.unlock()
+        }
+    }
+
+    func info(for teamName: String) -> LaxTeamInfo? {
+        lock.lock()
+        defer { lock.unlock() }
+        let key = teamName.lowercased()
+        for divisionCache in _cache.values {
+            if let info = divisionCache[key] {
+                return info
+            }
+        }
+        return nil
     }
 }

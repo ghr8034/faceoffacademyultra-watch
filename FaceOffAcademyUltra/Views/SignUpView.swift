@@ -73,7 +73,7 @@ struct SignUpView: View {
                                 Image(systemName: "arrow.left")
                                 Text("Back")
                             }
-                            .font(.subheadline.semibold)
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(FOATheme.gold)
                         }
                     }
