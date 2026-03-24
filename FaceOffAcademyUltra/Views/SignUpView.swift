@@ -61,6 +61,21 @@ struct SignUpView: View {
 
                     if currentStep == 0 {
                         signInLink
+                    } else {
+                        Button {
+                            withAnimation(.spring(duration: 0.4)) {
+                                currentStep = 0
+                                localError = nil
+                                authService.errorMessage = nil
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.left")
+                                Text("Back")
+                            }
+                            .font(.subheadline.semibold)
+                            .foregroundStyle(FOATheme.gold)
+                        }
                     }
                 }
                 .padding()
