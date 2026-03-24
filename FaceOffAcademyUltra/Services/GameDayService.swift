@@ -20,10 +20,48 @@ nonisolated enum NCAADivision: String, CaseIterable, Sendable {
         case .d3: return "NCAA D3 Men's Lacrosse"
         }
     }
+
+    /// Division ID for laxshop API (1, 2, 3)
+    var laxDivisionId: String {
+        switch self {
+        case .d1: return "1"
+        case .d2: return "2"
+        case .d3: return "3"
+        }
+    }
 }
 
+// MARK: - SSL Bypass for laxshop.com
+
+private final class LaxSSLDelegate: NSObject, URLSessionDelegate, Sendable {
+    nonisolated func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        if challenge.protectionSpace.host == "www.laxshop.com",
+           let trust = challenge.protectionSpace.serverTrust {
+            completionHandler(.useCredential, URLCredential(trust: trust))
+        } else {
+            completionHandler(.performDefaultHandling, nil)
+        }
+    }
+}
+
+// MARK: - GameDayService
+
 nonisolated class GameDayService: Sendable {
-    private let baseURL = "https://ncaa-api.henrygd.me"
+    private let baseURL = "https://www.laxshop.com/shopify_stats.php"
+
+    private static let sslDelegate = LaxSSLDelegate()
+    private static let urlSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config, delegate: sslDelegate, delegateQueue: nil)
+    }()
+
+    // Conference name lookup cache
+    private static let conferenceCache = ConferenceCache()
 
     private func fetchWithRetry(from url: URL, retries: Int = 2) async throws -> Data {
         var lastError: Error?
@@ -32,7 +70,7 @@ nonisolated class GameDayService: Sendable {
                 if attempt > 0 {
                     try await Task.sleep(for: .milliseconds(300 * attempt))
                 }
-                let (data, response) = try await URLSession.shared.data(from: url)
+                let (data, response) = try await Self.urlSession.data(from: url)
                 if let http = response as? HTTPURLResponse, http.statusCode == 429 || http.statusCode >= 500 {
                     lastError = URLError(.badServerResponse)
                     continue
@@ -45,219 +83,109 @@ nonisolated class GameDayService: Sendable {
         throw lastError ?? URLError(.unknown)
     }
 
-    func fetchScoreboard(for date: Date? = nil, division: NCAADivision = .d1) async throws -> [ScoreboardGame] {
-        let datePath: String
-        if let date {
-            let calendar = Calendar.current
-            let year = calendar.component(.year, from: date)
-            let month = calendar.component(.month, from: date)
-            let day = calendar.component(.day, from: date)
-            datePath = "/\(year)/\(String(format: "%02d", month))/\(String(format: "%02d", day))"
-        } else {
-            datePath = ""
+    private func buildURL(action: String, params: [String: String] = [:]) -> URL {
+        var components = URLComponents(string: baseURL)!
+        var queryItems = [URLQueryItem(name: "action", value: action)]
+        for (key, value) in params {
+            queryItems.append(URLQueryItem(name: key, value: value))
         }
-        let url = URL(string: "\(baseURL)/scoreboard/lacrosse-men/\(division.rawValue)\(datePath)")!
-        let data = try await fetchWithRetry(from: url)
-        let response = try JSONDecoder().decode(ScoreboardResponse.self, from: data)
-        return response.games.map(\.game)
+        components.queryItems = queryItems
+        return components.url!
     }
 
-    func fetchGameDetail(gameID: String) async throws -> ContestDetail? {
-        let url = URL(string: "\(baseURL)/game/\(gameID)")!
-        let data = try await fetchWithRetry(from: url)
-        let response = try JSONDecoder().decode(GameDetailResponse.self, from: data)
-        return response.contests.first
-    }
-
-    func fetchBoxscore(gameID: String) async throws -> BoxscoreResponse {
-        let url = URL(string: "\(baseURL)/game/\(gameID)/boxscore")!
-        let data = try await fetchWithRetry(from: url)
-        return try JSONDecoder().decode(BoxscoreResponse.self, from: data)
-    }
-
-    func fetchPlayByPlay(gameID: String) async throws -> PlayByPlayResponse {
-        let url = URL(string: "\(baseURL)/game/\(gameID)/play-by-play")!
-        let data = try await fetchWithRetry(from: url)
-        return try JSONDecoder().decode(PlayByPlayResponse.self, from: data)
-    }
-
-    func fetchTeamStats(gameID: String) async throws -> TeamStatsResponse {
-        let url = URL(string: "\(baseURL)/game/\(gameID)/team-stats")!
-        let data = try await fetchWithRetry(from: url)
-        return try JSONDecoder().decode(TeamStatsResponse.self, from: data)
-    }
-
-    struct FaceoffTally: Sendable {
-        var playerWins: [String: Int] = [:]
-        var playerLosses: [String: Int] = [:]
-        var teamWins: [String: Int] = [:]
-        var totalFaceoffs: Int = 0
-    }
-
-    func parseFaceoffStats(gameID: String, teamNameMap: [String: String]) async -> FaceoffTally {
-        guard let pbp = try? await fetchPlayByPlay(gameID: gameID) else { return FaceoffTally() }
-
-        var tally = FaceoffTally()
-        let teamLookup = buildTeamLookup(from: pbp.teams ?? [], teamNameMap: teamNameMap)
-
-        for period in (pbp.periods ?? []) {
-            for stat in (period.playbyplayStats ?? []) {
-                let statTeamId = stat.teamId?.value.map { String($0) }
-                for play in (stat.plays ?? []) {
-                    guard let text = play.playText?.lowercased(), text.hasPrefix("faceoff") else { continue }
-                    parseFaceoffPlay(text: text, tally: &tally, teamLookup: teamLookup, statTeamId: statTeamId)
-                }
-            }
-        }
-        return tally
-    }
-
-    private func buildTeamLookup(from teams: [PlayByPlayTeam], teamNameMap: [String: String]) -> [String: String] {
-        var lookup: [String: String] = [:]
-        for team in teams {
-            lookup[team.name6Char.lowercased()] = team.teamId
-            lookup[team.nameShort.lowercased()] = team.teamId
-            let seoKey = team.nameShort.lowercased().replacingOccurrences(of: " ", with: "")
-            lookup[seoKey] = team.teamId
-        }
-        for (key, val) in teamNameMap {
-            lookup[key.lowercased()] = val
-        }
-        return lookup
-    }
-
-    private func parseFaceoffPlay(text: String, tally: inout FaceoffTally, teamLookup: [String: String], statTeamId: String?) {
-        guard let wonRange = text.range(of: "won by ") else { return }
-        let afterWon = String(text[wonRange.upperBound...])
-        let winnerRaw: String
-        if let commaIdx = afterWon.firstIndex(of: ",") {
-            winnerRaw = String(afterWon[..<commaIdx]).trimmingCharacters(in: .whitespaces)
-        } else if let parenIdx = afterWon.firstIndex(of: "(") {
-            winnerRaw = String(afterWon[..<parenIdx]).trimmingCharacters(in: .whitespaces)
-        } else {
-            winnerRaw = afterWon.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-
-        guard let vsRange = text.range(of: " vs ") else { return }
-
-        // Extract player1: everything between "faceoff " and " vs "
-        let faceoffPrefix = "faceoff "
-        guard let faceoffRange = text.range(of: faceoffPrefix) else { return }
-        let player1Raw = String(text[faceoffRange.upperBound..<vsRange.lowerBound]).trimmingCharacters(in: .whitespaces)
-
-        let afterVs = text[vsRange.upperBound...]
-        let player2Raw: String
-        if let wonIdx = afterVs.range(of: " won by ") {
-            player2Raw = String(afterVs[..<wonIdx.lowerBound]).trimmingCharacters(in: .whitespaces)
-        } else {
-            return
-        }
-
-        let p1Key = normalizeName(player1Raw)
-        let p2Key = normalizeName(player2Raw)
-        let winnerKey = winnerRaw.lowercased()
-
-        var winnerTeamId: String?
-        if let statTeamId {
-            winnerTeamId = statTeamId
-        } else {
-            for (key, tid) in teamLookup {
-                if winnerKey.contains(key) || key.contains(winnerKey) {
-                    winnerTeamId = tid
-                    break
-                }
-            }
-        }
-
-        tally.totalFaceoffs += 1
-
-        if let tid = winnerTeamId {
-            tally.teamWins[tid, default: 0] += 1
-        }
-
-        if !p1Key.isEmpty && !p2Key.isEmpty {
-            let p1IsWinner = isPlayerWinner(playerName: player1Raw, winnerRaw: winnerRaw, allText: text)
-            if p1IsWinner {
-                tally.playerWins[p1Key, default: 0] += 1
-                tally.playerLosses[p2Key, default: 0] += 1
-            } else {
-                tally.playerWins[p2Key, default: 0] += 1
-                tally.playerLosses[p1Key, default: 0] += 1
-            }
-        }
-    }
-
-    private func isPlayerWinner(playerName: String, winnerRaw: String, allText: String) -> Bool {
-        let nameParts = playerName.lowercased()
-            .split(separator: " ")
-            .map { $0.trimmingCharacters(in: CharacterSet.punctuationCharacters) }
-        let winnerLower = winnerRaw.lowercased()
-
-        // Check if any part of player1's name appears in the winner text
-        for part in nameParts where part.count >= 3 {
-            if winnerLower.contains(part) {
-                return true
-            }
-        }
-
-        // Also check ground ball pickup text which follows the winner
-        let afterWon = allText.lowercased().split(separator: "won by ").last ?? ""
-        for part in nameParts where part.count >= 3 {
-            if String(afterWon).contains(part) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private func normalizeName(_ raw: String) -> String {
-        let parts = raw.trimmingCharacters(in: .whitespaces)
-            .split(separator: " ")
-            .map { $0.trimmingCharacters(in: CharacterSet.punctuationCharacters).lowercased() }
-        if parts.count >= 2 {
-            return "\(parts.last ?? "") \(parts.first ?? "")"
-        }
-        return parts.joined(separator: " ")
-    }
+    // MARK: - Fetch Scores (main scoreboard)
 
     func fetchMatchups(for date: Date? = nil, division: NCAADivision = .d1, includeFaceoffs: Bool = false) async throws -> [GameMatchup] {
-        let games = try await fetchScoreboard(for: date, division: division)
+        // Ensure conference cache is populated
+        await Self.conferenceCache.loadIfNeeded(division: division, service: self)
 
-        let maxConcurrent = 6
-        var matchups: [GameMatchup] = []
-
-        for batchStart in stride(from: 0, to: games.count, by: maxConcurrent) {
-            let batchEnd = min(batchStart + maxConcurrent, games.count)
-            let batch = Array(games[batchStart..<batchEnd])
-
-            let batchResults = await withTaskGroup(of: GameMatchup?.self) { group in
-                for game in batch {
-                    group.addTask {
-                        await self.buildMatchup(from: game, includeFaceoffs: includeFaceoffs)
-                    }
-                }
-                var results: [GameMatchup] = []
-                for await matchup in group {
-                    if let matchup { results.append(matchup) }
-                }
-                return results
-            }
-            matchups.append(contentsOf: batchResults)
+        let dateStr: String
+        if let date {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            dateStr = formatter.string(from: date)
+        } else {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            dateStr = formatter.string(from: Date())
         }
 
-        return matchups.sorted { lhs, rhs in
-            let order: [String: Int] = ["live": 0, "final": 1, "pre": 2]
-            let lOrder = order[lhs.gameState] ?? 3
-            let rOrder = order[rhs.gameState] ?? 3
-            if lOrder != rOrder { return lOrder < rOrder }
-            return lhs.startTime < rhs.startTime
+        // Try getLastGames first (returns recent games with full team info including colors)
+        let games = try await fetchLastGames(division: division)
+
+        // Filter games for the requested date
+        let dateGames = games.filter { $0.date == dateStr }
+
+        if !dateGames.isEmpty {
+            return dateGames.map { mapLaxGameToMatchup($0, division: division) }
+                .sorted(by: sortMatchups)
         }
+
+        // Fallback to getScores for other dates
+        let scoresGames = try await fetchScores(dateBegin: dateStr, division: division)
+        return scoresGames.map { mapLaxGameToMatchup($0, division: division) }
+            .sorted(by: sortMatchups)
     }
+
+    // MARK: - API Calls
+
+    func fetchLastGames(division: NCAADivision) async throws -> [LaxGame] {
+        let year = Calendar.current.component(.year, from: Date())
+        let url = buildURL(action: "getLastGames", params: [
+            "division": division.laxDivisionId,
+            "year": String(year)
+        ])
+        let data = try await fetchWithRetry(from: url)
+        return try JSONDecoder().decode([LaxGame].self, from: data)
+    }
+
+    func fetchScores(dateBegin: String, division: NCAADivision, conference: String? = nil) async throws -> [LaxGame] {
+        var params = [
+            "dateBegin": dateBegin,
+            "division": division.laxDivisionId
+        ]
+        if let conference, conference != "all" {
+            params["conference"] = conference
+        }
+        let url = buildURL(action: "getScores", params: params)
+        let data = try await fetchWithRetry(from: url)
+        let response = try JSONDecoder().decode(LaxScoresResponse.self, from: data)
+        return response.games.gamesByDate.values.flatMap { $0 }
+    }
+
+    func fetchMatch(gameID: String) async throws -> LaxMatchResponse {
+        let year = Calendar.current.component(.year, from: Date())
+        let url = buildURL(action: "getMatch", params: [
+            "game_id": gameID,
+            "year": String(year)
+        ])
+        let data = try await fetchWithRetry(from: url)
+        return try JSONDecoder().decode(LaxMatchResponse.self, from: data)
+    }
+
+    func fetchConferences(division: NCAADivision) async throws -> [LaxConference] {
+        let url = buildURL(action: "getConferences", params: [
+            "division": division.laxDivisionId
+        ])
+        let data = try await fetchWithRetry(from: url)
+        let response = try JSONDecoder().decode(LaxConferencesResponse.self, from: data)
+        return response.conferences
+    }
+
+    // MARK: - Faceoff Stats (from match detail)
 
     func fetchFaceoffStatsForMatchup(_ matchup: GameMatchup) async -> GameMatchup {
         guard matchup.gameState == "live" || matchup.gameState == "final" else { return matchup }
 
-        let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: matchup.id)
+        guard let match = try? await fetchMatch(gameID: matchup.id) else { return matchup }
+
+        // Aggregate team-level stats from player data
+        let homeStats = aggregateTeamStats(from: match.players?.home_stats ?? [])
+        let awayStats = aggregateTeamStats(from: match.players?.away_stats ?? [])
+
+        let homeFOWon = Int(homeStats.faceoffsWon ?? "0") ?? 0
+        let awayFOWon = Int(awayStats.faceoffsWon ?? "0") ?? 0
+
         return GameMatchup(
             id: matchup.id,
             homeTeam: matchup.homeTeam,
@@ -277,200 +205,60 @@ nonisolated class GameDayService: Sendable {
             finalMessage: matchup.finalMessage,
             homeConference: matchup.homeConference,
             awayConference: matchup.awayConference,
-            homeFaceoffsWon: foStats.homeFOWon,
-            awayFaceoffsWon: foStats.awayFOWon,
-            totalFaceoffs: foStats.total,
-            homeTeamStats: foStats.homeStats,
-            awayTeamStats: foStats.awayStats
-        )
-    }
-
-    struct TeamFaceoffResult: Sendable {
-        let homeFOWon: Int
-        let awayFOWon: Int
-        let total: Int
-        let homeStats: TeamLacrosseStats?
-        let awayStats: TeamLacrosseStats?
-    }
-
-    func fetchTeamFaceoffStatsFromAPI(gameID: String) async -> TeamFaceoffResult {
-        guard let teamStats = try? await fetchTeamStats(gameID: gameID) else {
-            return TeamFaceoffResult(homeFOWon: 0, awayFOWon: 0, total: 0, homeStats: nil, awayStats: nil)
-        }
-
-        let teams = teamStats.teams ?? []
-        let boxscores = teamStats.teamBoxscore ?? []
-
-        var homeTeamId: Int?
-        var awayTeamId: Int?
-        for team in teams {
-            if team.isHome {
-                homeTeamId = Int(team.teamId)
-            } else {
-                awayTeamId = Int(team.teamId)
-            }
-        }
-
-        var homeFOWon = 0
-        var awayFOWon = 0
-        var homeStats: TeamLacrosseStats?
-        var awayStats: TeamLacrosseStats?
-        for bs in boxscores {
-            let won = Int(bs.teamStats?.faceoffsWon ?? "0") ?? 0
-            if bs.teamId == homeTeamId {
-                homeFOWon = won
-                homeStats = bs.teamStats
-            } else if bs.teamId == awayTeamId {
-                awayFOWon = won
-                awayStats = bs.teamStats
-            }
-        }
-
-        return TeamFaceoffResult(homeFOWon: homeFOWon, awayFOWon: awayFOWon, total: homeFOWon + awayFOWon, homeStats: homeStats, awayStats: awayStats)
-    }
-
-    private func buildMatchup(from game: ScoreboardGame, includeFaceoffs: Bool = false) async -> GameMatchup? {
-        var homeColor = Color.gray
-        var awayColor = Color.gray
-        var homeRecord = ""
-        var awayRecord = ""
-        var homeTeamId: String?
-        var awayTeamId: String?
-
-        if let detail = try? await fetchGameDetail(gameID: game.gameID) {
-            for team in (detail.teams ?? []) {
-                let color = colorFromHex(team.color ?? "#888888")
-                let record = team.record ?? ""
-                if team.isHome {
-                    homeColor = color
-                    homeRecord = record
-                    homeTeamId = team.teamId
-                } else {
-                    awayColor = color
-                    awayRecord = record
-                    awayTeamId = team.teamId
-                }
-            }
-        }
-
-        var homeFOWon = 0
-        var awayFOWon = 0
-        var totalFO = 0
-        var homeStats: TeamLacrosseStats?
-        var awayStats: TeamLacrosseStats?
-
-        if includeFaceoffs && (game.gameState == "live" || game.gameState == "final") {
-            let foStats = await fetchTeamFaceoffStatsFromAPI(gameID: game.gameID)
-            homeFOWon = foStats.homeFOWon
-            awayFOWon = foStats.awayFOWon
-            totalFO = foStats.total
-            homeStats = foStats.homeStats
-            awayStats = foStats.awayStats
-        }
-
-        return GameMatchup(
-            id: game.gameID,
-            homeTeam: game.home.names.short,
-            awayTeam: game.away.names.short,
-            homeScore: game.home.score,
-            awayScore: game.away.score,
-            homeColor: homeColor,
-            awayColor: awayColor,
-            homeRecord: homeRecord,
-            awayRecord: awayRecord,
-            homeRank: game.home.rank,
-            awayRank: game.away.rank,
-            gameState: game.gameState,
-            startTime: game.startTime,
-            currentPeriod: game.currentPeriod,
-            contestClock: game.contestClock,
-            finalMessage: game.finalMessage,
-            homeConference: game.home.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
-            awayConference: game.away.conferences.first?.conferenceSeo.replacingOccurrences(of: "-", with: " ").uppercased() ?? "",
             homeFaceoffsWon: homeFOWon,
             awayFaceoffsWon: awayFOWon,
-            totalFaceoffs: totalFO,
+            totalFaceoffs: homeFOWon + awayFOWon,
             homeTeamStats: homeStats,
             awayTeamStats: awayStats
         )
     }
 
-    func fetchFaceoffPlayers(gameID: String, teams: [BoxscoreTeamInfo]?) async -> [FaceoffPlayer] {
-        guard let boxscore = try? await fetchBoxscore(gameID: gameID),
-              let teamBoxscores = boxscore.teamBoxscore else { return [] }
+    func fetchFaceoffPlayers(gameID: String, teams: [Any]?) async -> [FaceoffPlayer] {
+        guard let match = try? await fetchMatch(gameID: gameID) else { return [] }
 
-        let teamInfoMap: [Int: BoxscoreTeamInfo] = {
-            var map: [Int: BoxscoreTeamInfo] = [:]
-            for t in (teams ?? boxscore.teams ?? []) {
-                if let tid = Int(t.teamId) {
-                    map[tid] = t
-                }
-            }
-            return map
-        }()
-
-        var teamNameMap: [String: String] = [:]
-        for (tid, info) in teamInfoMap {
-            teamNameMap[info.nameShort.lowercased()] = String(tid)
-            let seoKey = info.nameShort.lowercased().replacingOccurrences(of: " ", with: "")
-            teamNameMap[seoKey] = String(tid)
-        }
-
-        let tally = await parseFaceoffStats(gameID: gameID, teamNameMap: teamNameMap)
-        let hasPBPData = tally.totalFaceoffs > 0
-
-        // When no play-by-play data, individual player FO stats can't be determined
-        // Team-level FO stats are already fetched via backfillFaceoffStats on the matchup card
+        let homeTeamName = capitalize(match.game_data?.home_name ?? "Home")
+        let awayTeamName = capitalize(match.game_data?.away_name ?? "Away")
+        let homeColor = colorFromHex(match.teams?.home_team?.first?.main_color ?? "888888")
+        let awayColor = colorFromHex(match.teams?.away_team?.first?.main_color ?? "888888")
 
         var players: [FaceoffPlayer] = []
-        for teamStats in teamBoxscores {
-            let teamInfo = teamInfoMap[teamStats.teamId]
-            let teamName = teamInfo?.nameShort ?? "Unknown"
-            let teamColor = colorFromHex(teamInfo?.color ?? "#888888")
 
-            for p in (teamStats.playerStats ?? []) {
-                let posLower = p.position.lowercased()
-                let isFO = posLower.contains("fo") || posLower == "f" || posLower == "fogo"
-                let gb = Int(p.groundBalls) ?? 0
+        // Home team faceoff players
+        for p in (match.players?.home_stats ?? []) {
+            let foTaken = Int(p.faceoffs_taken ?? "0") ?? 0
+            let foWon = Int(p.faceoffs_won ?? "0") ?? 0
+            guard foTaken > 0 else { continue }
 
-                let playerIdStr = "\(teamStats.teamId)-\(p.lastName.lowercased())-\(p.firstName.lowercased())-\(p.number ?? 0)"
+            players.append(FaceoffPlayer(
+                id: "\(p.player_id ?? "0")-home",
+                name: p.name ?? "Unknown",
+                number: p.array_index?.value,
+                teamName: homeTeamName,
+                teamColor: homeColor,
+                groundBalls: Int(p.ground_balls ?? "0") ?? 0,
+                faceoffsWon: foWon,
+                faceoffsLost: foTaken - foWon,
+                position: "FO"
+            ))
+        }
 
-                if hasPBPData {
-                    let nameKey = normalizeName("\(p.lastName), \(p.firstName)")
-                    let altKey = "\(p.lastName) \(p.firstName)".lowercased()
-                    let altKey2 = "\(p.firstName) \(p.lastName)".lowercased()
-                    let foWon = tally.playerWins[nameKey] ?? tally.playerWins[altKey] ?? tally.playerWins[altKey2] ?? 0
-                    let foLost = tally.playerLosses[nameKey] ?? tally.playerLosses[altKey] ?? tally.playerLosses[altKey2] ?? 0
-                    let hasFOActivity = foWon > 0 || foLost > 0
-                    let isMidWithHighGB = posLower == "m" && gb >= 5
+        // Away team faceoff players
+        for p in (match.players?.away_stats ?? []) {
+            let foTaken = Int(p.faceoffs_taken ?? "0") ?? 0
+            let foWon = Int(p.faceoffs_won ?? "0") ?? 0
+            guard foTaken > 0 else { continue }
 
-                    if isFO || isMidWithHighGB || hasFOActivity || (p.position.isEmpty && gb >= 5) {
-                        players.append(FaceoffPlayer(
-                            id: playerIdStr,
-                            name: formatName(first: p.firstName, last: p.lastName),
-                            number: p.number,
-                            teamName: teamName,
-                            teamColor: teamColor,
-                            groundBalls: gb,
-                            faceoffsWon: foWon,
-                            faceoffsLost: foLost,
-                            position: p.position.uppercased()
-                        ))
-                    }
-                } else if isFO || (posLower == "m" && gb >= 3) || (p.position.isEmpty && gb >= 5) {
-                    players.append(FaceoffPlayer(
-                        id: playerIdStr,
-                        name: formatName(first: p.firstName, last: p.lastName),
-                        number: p.number,
-                        teamName: teamName,
-                        teamColor: teamColor,
-                        groundBalls: gb,
-                        faceoffsWon: 0,
-                        faceoffsLost: 0,
-                        position: p.position.uppercased()
-                    ))
-                }
-            }
+            players.append(FaceoffPlayer(
+                id: "\(p.player_id ?? "0")-away",
+                name: p.name ?? "Unknown",
+                number: p.array_index?.value,
+                teamName: awayTeamName,
+                teamColor: awayColor,
+                groundBalls: Int(p.ground_balls ?? "0") ?? 0,
+                faceoffsWon: foWon,
+                faceoffsLost: foTaken - foWon,
+                position: "FO"
+            ))
         }
 
         return players.sorted { lhs, rhs in
@@ -481,15 +269,111 @@ nonisolated class GameDayService: Sendable {
         }
     }
 
-    private func formatName(first: String, last: String) -> String {
-        let f = first.prefix(1).uppercased() + first.dropFirst().lowercased()
-        let l = last.prefix(1).uppercased() + last.dropFirst().lowercased()
-        return "\(f) \(l)"
+    // MARK: - Mapping Helpers
+
+    private func mapLaxGameToMatchup(_ game: LaxGame, division: NCAADivision) -> GameMatchup {
+        let homeTeamInfo = game.home_team?.first
+        let awayTeamInfo = game.away_team?.first
+
+        let homeColor = colorFromHex(homeTeamInfo?.main_color ?? "888888")
+        let awayColor = colorFromHex(awayTeamInfo?.main_color ?? "888888")
+
+        let homeWins = game.home_wins ?? homeTeamInfo?.wins ?? ""
+        let homeLosses = game.home_losses ?? homeTeamInfo?.losses ?? ""
+        let awayWins = game.away_wins ?? awayTeamInfo?.wins ?? ""
+        let awayLosses = game.away_losses ?? awayTeamInfo?.losses ?? ""
+
+        let homeRecord = !homeWins.isEmpty ? "\(homeWins)-\(homeLosses)" : ""
+        let awayRecord = !awayWins.isEmpty ? "\(awayWins)-\(awayLosses)" : ""
+
+        let homeRank = game.home_rank ?? homeTeamInfo?.rank ?? ""
+        let awayRank = game.away_rank ?? awayTeamInfo?.rank ?? ""
+
+        // Map game_status to internal state
+        let gameState: String
+        switch (game.game_status ?? game.clock_status ?? "").uppercased() {
+        case "FINAL": gameState = "final"
+        case "LIVE": gameState = "live"
+        default: gameState = "pre"
+        }
+
+        // Conference names from embedded team info or cache
+        let homeConf = homeTeamInfo?.conference_name ??
+            Self.conferenceCache.name(for: game.home_conference_id ?? "", division: division)
+        let awayConf = awayTeamInfo?.conference_name ??
+            Self.conferenceCache.name(for: game.away_conference_id ?? "", division: division)
+
+        return GameMatchup(
+            id: game.game_id,
+            homeTeam: capitalize(game.home_name ?? homeTeamInfo?.name ?? "TBD"),
+            awayTeam: capitalize(game.away_name ?? awayTeamInfo?.name ?? "TBD"),
+            homeScore: game.home_goals ?? "",
+            awayScore: game.away_goals ?? "",
+            homeColor: homeColor,
+            awayColor: awayColor,
+            homeRecord: homeRecord,
+            awayRecord: awayRecord,
+            homeRank: (homeRank == "0" || homeRank.isEmpty) ? "" : homeRank,
+            awayRank: (awayRank == "0" || awayRank.isEmpty) ? "" : awayRank,
+            gameState: gameState,
+            startTime: game.time ?? "TBA",
+            currentPeriod: gameState == "live" ? (game.quarter ?? "") : "",
+            contestClock: "",
+            finalMessage: gameState == "final" ? (game.clock_status ?? "FINAL") : "",
+            homeConference: homeConf.uppercased(),
+            awayConference: awayConf.uppercased(),
+            homeFaceoffsWon: 0,
+            awayFaceoffsWon: 0,
+            totalFaceoffs: 0,
+            homeTeamStats: nil,
+            awayTeamStats: nil
+        )
+    }
+
+    private func aggregateTeamStats(from players: [LaxPlayerStat]) -> TeamLacrosseStats {
+        var totalGoals = 0, totalAssists = 0, totalGB = 0, totalTO = 0, totalCT = 0
+        var totalFOWon = 0, totalFOTaken = 0
+
+        for p in players {
+            totalGoals += Int(p.goals ?? "0") ?? 0
+            totalAssists += Int(p.assists ?? "0") ?? 0
+            totalGB += Int(p.ground_balls ?? "0") ?? 0
+            totalTO += Int(p.turnovers ?? "0") ?? 0
+            totalCT += Int(p.caused_turnovers ?? "0") ?? 0
+            totalFOWon += Int(p.faceoffs_won ?? "0") ?? 0
+            totalFOTaken += Int(p.faceoffs_taken ?? "0") ?? 0
+        }
+
+        return TeamLacrosseStats(
+            faceoffsWon: String(totalFOWon),
+            faceoffsLost: String(totalFOTaken - totalFOWon),
+            groundBalls: String(totalGB),
+            goals: String(totalGoals),
+            assists: String(totalAssists),
+            turnovers: String(totalTO),
+            causedTurnovers: String(totalCT)
+        )
+    }
+
+    private func sortMatchups(_ lhs: GameMatchup, _ rhs: GameMatchup) -> Bool {
+        let order: [String: Int] = ["live": 0, "final": 1, "pre": 2]
+        let lOrder = order[lhs.gameState] ?? 3
+        let rOrder = order[rhs.gameState] ?? 3
+        if lOrder != rOrder { return lOrder < rOrder }
+        return lhs.startTime < rhs.startTime
+    }
+
+    private func capitalize(_ name: String) -> String {
+        name.split(separator: " ").map { word in
+            word.prefix(1).uppercased() + word.dropFirst().lowercased()
+        }.joined(separator: " ")
     }
 
     private func colorFromHex(_ hex: String) -> Color {
         var hexSanitized = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         hexSanitized = hexSanitized.replacingOccurrences(of: "#", with: "")
+
+        guard hexSanitized.count >= 6 else { return .gray }
 
         var rgb: UInt64 = 0
         Scanner(string: hexSanitized).scanHexInt64(&rgb)
@@ -499,5 +383,37 @@ nonisolated class GameDayService: Sendable {
         let b = Double(rgb & 0x0000FF) / 255.0
 
         return Color(red: r, green: g, blue: b)
+    }
+}
+
+// MARK: - Conference Cache
+
+private final class ConferenceCache: Sendable {
+    private let lock = NSLock()
+    private var _cache: [String: [String: String]] = [:] // division -> (id -> name)
+
+    func loadIfNeeded(division: NCAADivision, service: GameDayService) async {
+        let key = division.laxDivisionId
+        lock.lock()
+        let needsLoad = _cache[key] == nil
+        lock.unlock()
+
+        guard needsLoad else { return }
+
+        if let conferences = try? await service.fetchConferences(division: division) {
+            var lookup: [String: String] = [:]
+            for conf in conferences {
+                lookup[conf.value] = conf.label
+            }
+            lock.lock()
+            _cache[key] = lookup
+            lock.unlock()
+        }
+    }
+
+    func name(for id: String, division: NCAADivision) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return _cache[division.laxDivisionId]?[id] ?? ""
     }
 }

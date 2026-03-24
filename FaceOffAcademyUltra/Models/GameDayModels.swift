@@ -1,132 +1,165 @@
 import SwiftUI
 
-nonisolated struct ScoreboardResponse: Codable, Sendable {
-    let games: [GameWrapper]
+// MARK: - laxshop API Response Models
+
+/// Response from action=getScores — games keyed by date string
+nonisolated struct LaxScoresResponse: Codable, Sendable {
+    let games: LaxGamesContainer
+    let conf_standings: [LaxConfStandings]?
+
+    enum CodingKeys: String, CodingKey {
+        case games, conf_standings
+    }
 }
 
-nonisolated struct GameWrapper: Codable, Sendable {
-    let game: ScoreboardGame
+/// Games can be either a dict keyed by date or an empty array
+nonisolated struct LaxGamesContainer: Codable, Sendable {
+    let gamesByDate: [String: [LaxGame]]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let dict = try? container.decode([String: [LaxGame]].self) {
+            gamesByDate = dict
+        } else {
+            // Empty array case when no games
+            _ = try? container.decode([String].self)
+            gamesByDate = [:]
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(gamesByDate)
+    }
 }
 
-nonisolated struct ScoreboardGame: Codable, Sendable, Identifiable {
-    var id: String { gameID }
-    let gameID: String
-    let away: ScoreboardTeam
-    let home: ScoreboardTeam
-    let title: String
-    let startTime: String
-    let startDate: String
-    let gameState: String
-    let currentPeriod: String
-    let contestClock: String
-    let finalMessage: String
+nonisolated struct LaxConfStandings: Codable, Sendable {}
+
+/// A single game from getScores or getLastGames
+nonisolated struct LaxGame: Codable, Sendable {
+    let game_id: String
+    let home_name: String?
+    let away_name: String?
+    let home_goals: String?
+    let away_goals: String?
+    let home_wins: String?
+    let home_losses: String?
+    let away_wins: String?
+    let away_losses: String?
+    let home_rank: String?
+    let away_rank: String?
+    let game_status: String?
+    let clock_status: String?
+    let date: String?
+    let time: String?
+    let winner: String?
+    let is_final: String?
+    let is_started: String?
+    let home_conference_id: String?
+    let away_conference_id: String?
+    let quarter: String?
+    // Embedded team info (present in getLastGames, absent in getScores)
+    let home_team: [LaxTeamInfo]?
+    let away_team: [LaxTeamInfo]?
+    // Additional info with top performers (present in getScores)
+    let additional_info: LaxAdditionalInfo?
 }
 
-nonisolated struct ScoreboardTeam: Codable, Sendable {
-    let score: String
-    let names: TeamNames
-    let winner: Bool
-    let rank: String
-    let conferences: [TeamConference]
+nonisolated struct LaxAdditionalInfo: Codable, Sendable {
+    let players: LaxTopPerformers?
 }
 
-nonisolated struct TeamNames: Codable, Sendable {
-    let char6: String
-    let short: String
-    let seo: String
+nonisolated struct LaxTopPerformers: Codable, Sendable {
+    let goalsPlayer: LaxTopPlayer?
+    let assistsPlayer: LaxTopPlayer?
+    let savesPlayer: LaxTopPlayer?
 }
 
-nonisolated struct TeamConference: Codable, Sendable {
-    let conferenceName: String
-    let conferenceSeo: String
-}
-
-nonisolated struct GameDetailResponse: Codable, Sendable {
-    let contests: [ContestDetail]
-}
-
-nonisolated struct ContestDetail: Codable, Sendable {
-    let id: String
-    let gameState: String?
-    let startTime: String?
-    let startTimeEpoch: Int?
-    let hasBoxscore: Bool?
-    let teams: [ContestTeam]?
-    let linescores: [LineScore]?
-}
-
-nonisolated struct ContestTeam: Codable, Sendable {
-    let teamId: String
-    let isHome: Bool
-    let color: String?
-    let seoname: String?
-    let nameShort: String?
-    let name6Char: String?
-    let teamRank: String?
-    let score: Int?
-    let record: String?
-    let isWinner: Bool?
-}
-
-nonisolated struct LineScore: Codable, Sendable {
-    let teamId: String?
-    let periods: [String]?
-}
-
-nonisolated struct BoxscoreResponse: Codable, Sendable {
-    let status: String?
-    let period: String?
-    let teams: [BoxscoreTeamInfo]?
-    let teamBoxscore: [BoxscoreDetails]?
-}
-
-nonisolated struct TeamStatsResponse: Codable, Sendable {
-    let teams: [TeamStatsTeamInfo]?
-    let teamBoxscore: [TeamStatsBoxscore]?
-}
-
-nonisolated struct TeamStatsTeamInfo: Codable, Sendable {
-    let teamId: String
-    let isHome: Bool
-    let nameShort: String
-    let color: String?
-}
-
-nonisolated struct TeamStatsBoxscore: Codable, Sendable {
-    let teamId: Int
-    let teamStats: TeamLacrosseStats?
-}
-
-nonisolated struct TeamLacrosseStats: Codable, Sendable {
-    let faceoffsWon: String?
-    let faceoffsLost: String?
-    let groundBalls: String?
+nonisolated struct LaxTopPlayer: Codable, Sendable {
+    let team_id: String?
+    let name: String?
+    let id: String?
     let goals: String?
     let assists: String?
+    let shots_saved: String?
+    let team_name: String?
+}
+
+/// Team info embedded in game objects
+nonisolated struct LaxTeamInfo: Codable, Sendable {
+    let team_id: String?
+    let name: String
+    let url_name: String?
+    let conference_id: String?
+    let conference_name: String?
+    let main_color: String?
+    let secondary_color: String?
+    let wins: String?
+    let losses: String?
+    let rank: String?
+    let faceoffs: FlexibleDouble?
+    let logo_url: String?
+}
+
+/// Conference list response from action=getConferences
+nonisolated struct LaxConferencesResponse: Codable, Sendable {
+    let conferences: [LaxConference]
+}
+
+nonisolated struct LaxConference: Codable, Sendable {
+    let label: String
+    let value: String
+}
+
+// MARK: - laxshop Match Detail (action=getMatch)
+
+nonisolated struct LaxMatchResponse: Codable, Sendable {
+    let game_data: LaxGameData?
+    let players: LaxPlayersData?
+    let teams: LaxTeamsData?
+}
+
+nonisolated struct LaxGameData: Codable, Sendable {
+    let home_name: String?
+    let away_name: String?
+    let home_goals: String?
+    let away_goals: String?
+    let clock_status: String?
+    let home_rank: String?
+    let away_rank: String?
+    let home_wins: String?
+    let home_losses: String?
+    let away_wins: String?
+    let away_losses: String?
+}
+
+nonisolated struct LaxPlayersData: Codable, Sendable {
+    let home_stats: [LaxPlayerStat]?
+    let away_stats: [LaxPlayerStat]?
+}
+
+nonisolated struct LaxPlayerStat: Codable, Sendable {
+    let player_id: String?
+    let name: String?
+    let goals: String?
+    let assists: String?
+    let ground_balls: String?
     let turnovers: String?
-    let causedTurnovers: String?
+    let caused_turnovers: String?
+    let faceoffs_won: String?
+    let faceoffs_taken: String?
+    let shots_saved: String?
+    let shots_faced: FlexibleInt?
+    let shots: String?
+    let array_index: FlexibleInt?
 }
 
-nonisolated struct PlayByPlayResponse: Codable, Sendable {
-    let periods: [PlayByPlayPeriod]?
-    let teams: [PlayByPlayTeam]?
+nonisolated struct LaxTeamsData: Codable, Sendable {
+    let home_team: [LaxTeamInfo]?
+    let away_team: [LaxTeamInfo]?
 }
 
-nonisolated struct PlayByPlayTeam: Codable, Sendable {
-    let teamId: String
-    let nameShort: String
-    let name6Char: String
-}
-
-nonisolated struct PlayByPlayPeriod: Codable, Sendable {
-    let periodNumber: Int
-    let playbyplayStats: [PlayByPlayStat]?
-}
-
-nonisolated struct PlayByPlayStat: Codable, Sendable {
-    let teamId: FlexibleInt?
-    let plays: [PlayByPlayEntry]?
-}
+// MARK: - Flexible Type Decoders
 
 nonisolated struct FlexibleInt: Codable, Sendable {
     let value: Int?
@@ -148,62 +181,39 @@ nonisolated struct FlexibleInt: Codable, Sendable {
     }
 }
 
-nonisolated struct PlayByPlayEntry: Codable, Sendable {
-    let playText: String?
-}
+nonisolated struct FlexibleDouble: Codable, Sendable {
+    let value: Double?
 
-nonisolated struct BoxscoreTeamInfo: Codable, Sendable {
-    let teamId: String
-    let nameShort: String
-    let color: String?
-}
-
-nonisolated struct BoxscoreDetails: Codable, Sendable {
-    let teamId: Int
-    let playerStats: [PlayerStatsLacrosse]?
-}
-
-nonisolated struct PlayerStatsLacrosse: Sendable {
-    let firstName: String
-    let lastName: String
-    let position: String
-    let number: Int?
-    let starter: Bool
-    let groundBalls: String
-    let drawControls: String
-    let goals: String
-    let assists: String
-    let turnovers: String
-    let causedTurnovers: String
-}
-
-extension PlayerStatsLacrosse: Codable {
-    nonisolated init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        firstName = (try? container.decode(String.self, forKey: .firstName)) ?? ""
-        lastName = (try? container.decode(String.self, forKey: .lastName)) ?? ""
-        position = (try? container.decode(String.self, forKey: .position)) ?? ""
-        starter = (try? container.decode(Bool.self, forKey: .starter)) ?? false
-        groundBalls = (try? container.decode(String.self, forKey: .groundBalls)) ?? "0"
-        drawControls = (try? container.decode(String.self, forKey: .drawControls)) ?? "0"
-        goals = (try? container.decode(String.self, forKey: .goals)) ?? "0"
-        assists = (try? container.decode(String.self, forKey: .assists)) ?? "0"
-        turnovers = (try? container.decode(String.self, forKey: .turnovers)) ?? "0"
-        causedTurnovers = (try? container.decode(String.self, forKey: .causedTurnovers)) ?? "0"
-        if let intNum = try? container.decode(Int.self, forKey: .number) {
-            number = intNum
-        } else if let strNum = try? container.decode(String.self, forKey: .number), let parsed = Int(strNum) {
-            number = parsed
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let dblVal = try? container.decode(Double.self) {
+            value = dblVal
+        } else if let strVal = try? container.decode(String.self) {
+            value = Double(strVal)
         } else {
-            number = nil
+            value = nil
         }
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case firstName, lastName, position, number, starter
-        case groundBalls, drawControls, goals, assists, turnovers, causedTurnovers
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
     }
 }
+
+// MARK: - Team Stats (used by UI)
+
+nonisolated struct TeamLacrosseStats: Codable, Sendable {
+    let faceoffsWon: String?
+    let faceoffsLost: String?
+    let groundBalls: String?
+    let goals: String?
+    let assists: String?
+    let turnovers: String?
+    let causedTurnovers: String?
+}
+
+// MARK: - App UI Models (unchanged interface)
 
 struct GameMatchup: Identifiable, Sendable, Equatable {
     static func == (lhs: GameMatchup, rhs: GameMatchup) -> Bool {
