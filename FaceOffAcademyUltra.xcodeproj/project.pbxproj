@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		XX50D61ED0BAE05FA2F8E9XX /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = XX1C9FF110ABBCE8BF456CXX /* Supabase */; };
-		XX968010B5FD0412EAD97EXX /* FOAWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = XX234FA3661989C62E28B1XX /* FOAWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,44 +25,15 @@
 			remoteGlobalIDString = 105FC5792E9EAD3100EA8BCF;
 			remoteInfo = FaceOffAcademyUltra;
 		};
-		XX53A0184B76C68BEAC839XX /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 105FC5722E9EAD3100EA8BCF /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = XXEB22527E540F69DC7E8BXX;
-			remoteInfo = FOAWidget;
-		};
 /* End PBXContainerItemProxy section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		XX7F6A46DF012AE95C0641XX /* Embed Foundation Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				XX968010B5FD0412EAD97EXX /* FOAWidget.appex in Embed Foundation Extensions */,
-			);
-			name = "Embed Foundation Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		105FC57A2E9EAD3100EA8BCF /* FaceOffAcademyUltra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FaceOffAcademyUltra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		105FC5892E9EAD3200EA8BCF /* FaceOffAcademyUltraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceOffAcademyUltraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		105FC5932E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceOffAcademyUltraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		XX234FA3661989C62E28B1XX /* FOAWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FOAWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		XX42D6F2D34EB87FD244C8XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
-		};
 		XXA1B2C3D4E5F6A7B8C9D0XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -92,14 +62,6 @@
 			path = FaceOffAcademyUltraUITests;
 			sourceTree = "<group>";
 		};
-		XX795D02D2B0E97614FD6BXX /* FOAWidget */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = FOAWidget;
-			sourceTree = "<group>";
-			exceptions = (
-				XX42D6F2D34EB87FD244C8XX /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -125,13 +87,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		XX75B8358D2242CEB782C5XX /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -142,7 +97,6 @@
 				105FC58C2E9EAD3200EA8BCF /* FaceOffAcademyUltraTests */,
 				105FC5962E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests */,
 				105FC57B2E9EAD3100EA8BCF /* Products */,
-				XX795D02D2B0E97614FD6BXX /* FOAWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -152,7 +106,6 @@
 				105FC57A2E9EAD3100EA8BCF /* FaceOffAcademyUltra.app */,
 				105FC5892E9EAD3200EA8BCF /* FaceOffAcademyUltraTests.xctest */,
 				105FC5932E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests.xctest */,
-				XX234FA3661989C62E28B1XX /* FOAWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -167,12 +120,10 @@
 				105FC5762E9EAD3100EA8BCF /* Sources */,
 				105FC5772E9EAD3100EA8BCF /* Frameworks */,
 				105FC5782E9EAD3100EA8BCF /* Resources */,
-				XX7F6A46DF012AE95C0641XX /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				XXD859C83ED7B1F2648B7DXX /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				105FC57C2E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
@@ -231,26 +182,6 @@
 			productReference = 105FC5932E9EAD3200EA8BCF /* FaceOffAcademyUltraUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		XXEB22527E540F69DC7E8BXX /* FOAWidget */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */;
-			buildPhases = (
-				XXE0FD6AFA7551401BFCEBXX /* Sources */,
-				XX75B8358D2242CEB782C5XX /* Frameworks */,
-				XX8DEE49FEB104205DDA8DXX /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = FOAWidget;
-			productName = FOAWidget;
-			productReference = XX234FA3661989C62E28B1XX /* FOAWidget.appex */;
-			productType = "com.apple.product-type.app-extension";
-			fileSystemSynchronizedGroups = (
-				XX795D02D2B0E97614FD6BXX /* FOAWidget */,
-			);
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -291,7 +222,6 @@
 				105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */,
 				105FC5882E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
 				105FC5922E9EAD3200EA8BCF /* FaceOffAcademyUltra */,
-				XXEB22527E540F69DC7E8BXX /* FOAWidget */,
 			);
 			packageReferences = (
 				XX20EB7F6EA71E9F2E096CXX /* XCRemoteSwiftPackageReference "supabase-swift" */,
@@ -315,13 +245,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		105FC5912E9EAD3200EA8BCF /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		XX8DEE49FEB104205DDA8DXX /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -352,13 +275,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		XXE0FD6AFA7551401BFCEBXX /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -371,11 +287,6 @@
 			isa = PBXTargetDependency;
 			target = 105FC5792E9EAD3100EA8BCF /* FaceOffAcademyUltra */;
 			targetProxy = 105FC5942E9EAD3200EA8BCF /* PBXContainerItemProxy */;
-		};
-		XXD859C83ED7B1F2648B7DXX /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = XXEB22527E540F69DC7E8BXX /* FOAWidget */;
-			targetProxy = XX53A0184B76C68BEAC839XX /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -665,50 +576,6 @@
 			};
 			name = Release;
 		};
-		XXA1C24ED1A751A3412D4FXX /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
-				PRODUCT_NAME = FOAWidget;
-				SWIFT_VERSION = 5.0;
-				SDKROOT = iphoneos;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = FOAWidget/Info.plist;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
-				MARKETING_VERSION = 1.1.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_NAME)";
-			};
-			name = Debug;
-		};
-		XXD40B60A37FBF2A67126BXX /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				PRODUCT_BUNDLE_IDENTIFIER = "app.rork.faceoffacademyultra-clone2.foawidget";
-				PRODUCT_NAME = FOAWidget;
-				SWIFT_VERSION = 5.0;
-				SDKROOT = iphoneos;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = FOAWidget/Info.plist;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
-				MARKETING_VERSION = 1.1.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				INFOPLIST_KEY_CFBundleDisplayName = "$(PRODUCT_NAME)";
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -744,15 +611,6 @@
 			buildConfigurations = (
 				105FC5A42E9EAD3200EA8BCF /* Debug */,
 				105FC5A52E9EAD3200EA8BCF /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		XX7AF64408D8CEDA691A56XX /* Build configuration list for PBXNativeTarget "FOAWidget" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				XXA1C24ED1A751A3412D4FXX /* Debug */,
-				XXD40B60A37FBF2A67126BXX /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
