@@ -93,6 +93,7 @@ struct OnboardingProfileView: View {
                 }
             }
             .interactiveDismissDisabled()
+            .onAppear { prefillFromSignUp() }
         }
     }
 
@@ -352,6 +353,18 @@ struct OnboardingProfileView: View {
                     lineWidth: 1.5
                 )
         )
+    }
+
+    private func prefillFromSignUp() {
+        let p = storageService.profile
+        if firstName.isEmpty { firstName = p.firstName }
+        if lastName.isEmpty { lastName = p.lastName }
+        if cellPhone.isEmpty { cellPhone = p.cellPhone }
+        if contactEmail.isEmpty { contactEmail = p.email.isEmpty ? authService.currentUserEmail : p.email }
+        if selectedState.isEmpty { selectedState = p.state }
+        if highSchool.isEmpty { highSchool = p.highSchool }
+        if clubTeam.isEmpty { clubTeam = p.clubTeam }
+        if graduationYear.isEmpty { graduationYear = p.graduationYear }
     }
 
     private func saveAndComplete() {
