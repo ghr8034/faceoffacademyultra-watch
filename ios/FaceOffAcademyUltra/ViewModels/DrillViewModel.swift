@@ -42,7 +42,7 @@ class DrillViewModel {
             for rep in 1...settings.numberOfReps {
                 guard !Task.isCancelled else { break }
                 currentRep = rep
-                await runRep()
+                await runRep(isLastRep: rep == settings.numberOfReps)
             }
             if !Task.isCancelled {
                 phase = .sessionComplete
@@ -84,7 +84,7 @@ class DrillViewModel {
         }
     }
 
-    private func runRep() async {
+    private func runRep(isLastRep: Bool) async {
         guard !Task.isCancelled else { return }
         phase = .down
         audioService.speakDown()
@@ -123,7 +123,9 @@ class DrillViewModel {
         }
 
         phase = .repComplete
-        audioService.playRotate()
+        if isLastRep {
+            audioService.playRotate()
+        }
         try? await Task.sleep(for: .milliseconds(1200))
     }
 
