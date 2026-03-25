@@ -7,6 +7,7 @@ struct MainTabView: View {
     let supabaseService: SupabaseService
     @State private var selectedTab: Tab = .home
     @State private var audioService = AudioService()
+    @State private var showOnboardingProfile: Bool = false
 
     nonisolated enum Tab: Hashable, Sendable {
         case home, gameDay, leaderboard, profile
@@ -45,6 +46,20 @@ struct MainTabView: View {
         .tint(FOATheme.gold)
         .preferredColorScheme(.dark)
         .sensoryFeedback(.selection, trigger: selectedTab)
+        .onAppear {
+            showOnboardingProfile = !storageService.profile.isProfileComplete
+        }
+        .fullScreenCover(isPresented: $showOnboardingProfile) {
+            OnboardingProfileView(
+                storageService: storageService,
+                authService: authService,
+                pushService: pushService,
+                supabaseService: supabaseService,
+                onComplete: {
+                    showOnboardingProfile = false
+                }
+            )
+        }
         .task {
             await pushService.requestPermission()
             let state = storageService.profile.state
