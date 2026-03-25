@@ -140,7 +140,7 @@ class DrillViewModel {
             await supabaseService.syncSession(
                 session,
                 email: authService.currentUserEmail,
-                userName: storageService.profile.name,
+                userName: storageService.profile.fullName,
                 state: storageService.profile.state
             )
         }

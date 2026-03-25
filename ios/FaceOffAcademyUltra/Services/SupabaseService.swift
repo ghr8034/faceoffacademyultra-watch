@@ -153,14 +153,11 @@ class SupabaseService {
 
     func syncPlayerProfile(email: String, profile: UserProfile) async {
         let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
-        let nameParts = profile.name.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1)
-        let firstName = nameParts.first.map(String.init) ?? ""
-        let lastName = nameParts.count > 1 ? String(nameParts[1]) : ""
         let payload = PlayerProfilePayload(
             id: nil,
             userEmail: email,
-            firstName: firstName,
-            lastName: lastName,
+            firstName: profile.firstName,
+            lastName: profile.lastName,
             cellPhone: profile.cellPhone,
             contactEmail: profile.contactEmail,
             state: profile.state,

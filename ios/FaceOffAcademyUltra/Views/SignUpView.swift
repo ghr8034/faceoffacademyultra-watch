@@ -10,7 +10,8 @@ struct SignUpView: View {
     @State private var email: String = ""
     @State private var password: String = ""
     @State private var confirmPassword: String = ""
-    @State private var name: String = ""
+    @State private var firstName: String = ""
+    @State private var lastName: String = ""
     @State private var cellPhone: String = ""
     @State private var selectedState: String = ""
     @State private var highSchool: String = ""
@@ -115,8 +116,12 @@ struct SignUpView: View {
 
     private var accountStep: some View {
         VStack(spacing: 16) {
-            formField(icon: "person.fill", placeholder: "Full Name", text: $name)
-                .textContentType(.name)
+            formField(icon: "person.fill", placeholder: "First Name", text: $firstName)
+                .textContentType(.givenName)
+                .autocorrectionDisabled()
+
+            formField(icon: "person.fill", placeholder: "Last Name", text: $lastName)
+                .textContentType(.familyName)
                 .autocorrectionDisabled()
 
             formField(icon: "envelope.fill", placeholder: "Email Address", text: $email)
@@ -275,8 +280,12 @@ struct SignUpView: View {
         authService.errorMessage = nil
 
         if currentStep == 0 {
-            guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-                localError = "Please enter your name."
+            guard !firstName.trimmingCharacters(in: .whitespaces).isEmpty else {
+                localError = "Please enter your first name."
+                return
+            }
+            guard !lastName.trimmingCharacters(in: .whitespaces).isEmpty else {
+                localError = "Please enter your last name."
                 return
             }
             guard !email.trimmingCharacters(in: .whitespaces).isEmpty else {
@@ -316,7 +325,8 @@ struct SignUpView: View {
                 let success = await authService.signUp(email: email, password: password)
                 if success {
                     var profile = UserProfile()
-                    profile.name = name.trimmingCharacters(in: .whitespaces)
+                    profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
+                    profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
                     profile.email = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                     profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
                     profile.state = selectedState

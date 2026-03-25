@@ -8,7 +8,8 @@ struct OnboardingProfileView: View {
     let supabaseService: SupabaseService
     let onComplete: () -> Void
 
-    @State private var name: String = ""
+    @State private var firstName: String = ""
+    @State private var lastName: String = ""
     @State private var cellPhone: String = ""
     @State private var contactEmail: String = ""
     @State private var selectedState: String = ""
@@ -51,7 +52,8 @@ struct OnboardingProfileView: View {
     }
 
     private var isFormValid: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !cellPhone.trimmingCharacters(in: .whitespaces).isEmpty &&
         !selectedState.isEmpty &&
         !highSchool.trimmingCharacters(in: .whitespaces).isEmpty &&
@@ -158,8 +160,12 @@ struct OnboardingProfileView: View {
             sectionHeader("Personal Info")
 
             VStack(spacing: 12) {
-                requiredField(icon: "person.fill", placeholder: "Full Name *", text: $name)
-                    .textContentType(.name)
+                requiredField(icon: "person.fill", placeholder: "First Name *", text: $firstName)
+                    .textContentType(.givenName)
+                    .focused($isAnyFieldFocused)
+
+                requiredField(icon: "person.fill", placeholder: "Last Name *", text: $lastName)
+                    .textContentType(.familyName)
                     .focused($isAnyFieldFocused)
 
                 requiredField(icon: "phone.fill", placeholder: "Cell Phone *", text: $cellPhone)
@@ -342,7 +348,8 @@ struct OnboardingProfileView: View {
     private func saveAndComplete() {
         isSaving = true
         var profile = storageService.profile
-        profile.name = name.trimmingCharacters(in: .whitespaces)
+        profile.firstName = firstName.trimmingCharacters(in: .whitespaces)
+        profile.lastName = lastName.trimmingCharacters(in: .whitespaces)
         profile.email = authService.currentUserEmail
         profile.cellPhone = cellPhone.trimmingCharacters(in: .whitespaces)
         profile.state = selectedState

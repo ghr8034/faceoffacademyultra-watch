@@ -1,7 +1,8 @@
 import Foundation
 
 nonisolated struct UserProfile: Codable, Sendable {
-    var name: String = ""
+    var firstName: String = ""
+    var lastName: String = ""
     var email: String = ""
     var cellPhone: String = ""
     var state: String = ""
@@ -16,8 +17,13 @@ nonisolated struct UserProfile: Codable, Sendable {
     var highlightLinks: [String] = ["", "", ""]
     var photoData: Data? = nil
 
+    var fullName: String {
+        [firstName, lastName].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " ")
+    }
+
     var isProfileComplete: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !cellPhone.trimmingCharacters(in: .whitespaces).isEmpty &&
         !state.trimmingCharacters(in: .whitespaces).isEmpty &&
         !highSchool.trimmingCharacters(in: .whitespaces).isEmpty &&
