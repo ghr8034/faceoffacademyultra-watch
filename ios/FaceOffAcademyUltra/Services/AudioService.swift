@@ -71,13 +71,16 @@ class AudioService: NSObject {
             swizzlePlayer?.prepareToPlay()
         }
         if rotatePlayer == nil {
+            let names = ["twos", "rotate"]
             let extensions = ["m4a", "mp3", "wav", "caf"]
-            for ext in extensions {
-                if let url = findAudioFile(named: "rotate", ext: ext) {
-                    rotatePlayer = try? AVAudioPlayer(contentsOf: url)
-                    rotatePlayer?.volume = 1.0
-                    rotatePlayer?.prepareToPlay()
-                    break
+            outer: for name in names {
+                for ext in extensions {
+                    if let url = findAudioFile(named: name, ext: ext) {
+                        rotatePlayer = try? AVAudioPlayer(contentsOf: url)
+                        rotatePlayer?.volume = 1.0
+                        rotatePlayer?.prepareToPlay()
+                        break outer
+                    }
                 }
             }
         }
@@ -235,21 +238,24 @@ class AudioService: NSObject {
 
     func playRotate() {
         if playPreloaded(rotatePlayer, label: "ROTATE") { return }
+        let names = ["twos", "rotate"]
         let extensions = ["m4a", "mp3", "wav", "caf"]
-        for ext in extensions {
-            if let url = findAudioFile(named: "rotate", ext: ext) {
-                do {
-                    let player = try AVAudioPlayer(contentsOf: url)
-                    rotatePlayer = player
-                    player.volume = 1.0
-                    player.prepareToPlay()
-                    if player.play() {
-                        lastPlayedSound = "ROTATE \u{1F50A}"
-                        audioPlaybackConfirmed = true
-                        return
+        for name in names {
+            for ext in extensions {
+                if let url = findAudioFile(named: name, ext: ext) {
+                    do {
+                        let player = try AVAudioPlayer(contentsOf: url)
+                        rotatePlayer = player
+                        player.volume = 1.0
+                        player.prepareToPlay()
+                        if player.play() {
+                            lastPlayedSound = "ROTATE \u{1F50A}"
+                            audioPlaybackConfirmed = true
+                            return
+                        }
+                    } catch {
+                        print("[AudioService] Rotate play error: \(error)")
                     }
-                } catch {
-                    print("[AudioService] Rotate play error: \(error)")
                 }
             }
         }
