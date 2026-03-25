@@ -54,7 +54,6 @@ struct OnboardingProfileView: View {
     private var isFormValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !cellPhone.trimmingCharacters(in: .whitespaces).isEmpty &&
         !selectedState.isEmpty &&
         !highSchool.trimmingCharacters(in: .whitespaces).isEmpty &&
         !graduationYear.isEmpty &&
@@ -168,10 +167,20 @@ struct OnboardingProfileView: View {
                     .textContentType(.familyName)
                     .focused($isAnyFieldFocused)
 
-                requiredField(icon: "phone.fill", placeholder: "Cell Phone *", text: $cellPhone)
-                    .textContentType(.telephoneNumber)
-                    .keyboardType(.phonePad)
-                    .focused($isAnyFieldFocused)
+                HStack(spacing: 12) {
+                    Image(systemName: "phone.fill")
+                        .foregroundStyle(FOATheme.gold)
+                        .frame(width: 24)
+
+                    TextField("Cell Phone", text: $cellPhone)
+                        .foregroundStyle(.white)
+                        .textContentType(.telephoneNumber)
+                        .keyboardType(.phonePad)
+                        .focused($isAnyFieldFocused)
+                }
+                .padding(16)
+                .background(FOATheme.cardBackground)
+                .clipShape(.rect(cornerRadius: 12))
 
                 requiredField(icon: "envelope.fill", placeholder: "Best Contact Email *", text: $contactEmail)
                     .textContentType(.emailAddress)

@@ -24,7 +24,6 @@ nonisolated struct UserProfile: Codable, Sendable {
     var isProfileComplete: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !cellPhone.trimmingCharacters(in: .whitespaces).isEmpty &&
         !state.trimmingCharacters(in: .whitespaces).isEmpty &&
         !highSchool.trimmingCharacters(in: .whitespaces).isEmpty &&
         !graduationYear.isEmpty &&

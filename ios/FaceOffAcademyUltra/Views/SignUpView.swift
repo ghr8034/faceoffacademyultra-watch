@@ -304,10 +304,6 @@ struct SignUpView: View {
                 currentStep = 1
             }
         } else {
-            guard !cellPhone.trimmingCharacters(in: .whitespaces).isEmpty else {
-                localError = "Please enter your cell phone number."
-                return
-            }
             guard !selectedState.isEmpty else {
                 localError = "Please select your state."
                 return
