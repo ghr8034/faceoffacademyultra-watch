@@ -153,10 +153,14 @@ class SupabaseService {
 
     func syncPlayerProfile(email: String, profile: UserProfile) async {
         let links = profile.highlightLinks + Array(repeating: "", count: max(0, 3 - profile.highlightLinks.count))
+        let nameParts = profile.name.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1)
+        let firstName = nameParts.first.map(String.init) ?? ""
+        let lastName = nameParts.count > 1 ? String(nameParts[1]) : ""
         let payload = PlayerProfilePayload(
             id: nil,
             userEmail: email,
-            name: profile.name,
+            firstName: firstName,
+            lastName: lastName,
             cellPhone: profile.cellPhone,
             contactEmail: profile.contactEmail,
             state: profile.state,
@@ -284,7 +288,8 @@ nonisolated struct LeaderboardInsert: Encodable, Sendable {
 nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
     var id: UUID?
     let userEmail: String
-    let name: String
+    let firstName: String
+    let lastName: String
     let cellPhone: String
     let contactEmail: String
     let state: String
@@ -300,10 +305,15 @@ nonisolated struct PlayerProfilePayload: Codable, Identifiable, Sendable {
     let totalPracticeMinutes: Double
     let updatedAt: String
 
+    var name: String {
+        [firstName, lastName].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     nonisolated enum CodingKeys: String, CodingKey {
         case id
         case userEmail = "user_email"
-        case name
+        case firstName = "first_name"
+        case lastName = "last_name"
         case cellPhone = "cell_phone"
         case contactEmail = "contact_email"
         case state
