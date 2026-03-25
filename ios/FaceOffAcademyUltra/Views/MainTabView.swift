@@ -37,7 +37,8 @@ struct MainTabView: View {
                     storageService: storageService,
                     authService: authService,
                     pushService: pushService,
-                    supabaseService: supabaseService
+                    supabaseService: supabaseService,
+                    selectedTab: $selectedTab
                 )
             }
         }

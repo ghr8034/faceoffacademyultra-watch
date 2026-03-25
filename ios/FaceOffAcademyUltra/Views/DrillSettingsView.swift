@@ -83,13 +83,13 @@ struct DrillSettingsView: View {
                                     repsText = filtered
                                 }
                                 if let val = Int(filtered) {
-                                    settings.numberOfReps = min(max(val, 1), 500)
+                                    settings.numberOfReps = min(max(val, 1), 1000)
                                 }
                             }
                             .onChange(of: repsFieldFocused) { _, focused in
                                 if !focused {
                                     if let val = Int(repsText), val >= 1 {
-                                        settings.numberOfReps = min(val, 500)
+                                        settings.numberOfReps = min(val, 1000)
                                     } else {
                                         settings.numberOfReps = 1
                                     }
@@ -98,21 +98,21 @@ struct DrillSettingsView: View {
                             }
 
                         Button {
-                            if settings.numberOfReps < 500 {
+                            if settings.numberOfReps < 1000 {
                                 settings.numberOfReps += 1
                                 repsText = "\(settings.numberOfReps)"
                             }
                         } label: {
                             Image(systemName: "plus.circle.fill")
                                 .font(.title2)
-                                .foregroundStyle(settings.numberOfReps < 500 ? FOATheme.gold : .gray)
+                                .foregroundStyle(settings.numberOfReps < 1000 ? FOATheme.gold : .gray)
                         }
-                        .disabled(settings.numberOfReps >= 500)
+                        .disabled(settings.numberOfReps >= 1000)
                     }
                 }
 
                 HStack {
-                    Text("1 – 500")
+                    Text("1 – 1,000")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()

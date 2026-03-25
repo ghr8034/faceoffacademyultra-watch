@@ -123,7 +123,8 @@ class DrillViewModel {
         }
 
         phase = .repComplete
-        try? await Task.sleep(for: .milliseconds(500))
+        audioService.playRotate()
+        try? await Task.sleep(for: .milliseconds(1200))
     }
 
     private func saveDrillSession() {

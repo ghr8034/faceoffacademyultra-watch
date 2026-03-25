@@ -7,6 +7,7 @@ class AudioService: NSObject {
     private var setPlayer: AVAudioPlayer?
     private var whistlePlayer: AVAudioPlayer?
     private var swizzlePlayer: AVAudioPlayer?
+    private var rotatePlayer: AVAudioPlayer?
     private var silencePlayer: AVAudioPlayer?
     private let synthesizer = AVSpeechSynthesizer()
     var lastPlayedSound: String = ""
@@ -29,7 +30,7 @@ class AudioService: NSObject {
         guard !sessionActivated else { return }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay, .mixWithOthers])
+            try session.setCategory(.playback, mode: .default, options: [.allowBluetooth, .allowBluetoothA2DP, .allowAirPlay, .duckOthers])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             try session.overrideOutputAudioPort(.none)
             sessionActivated = true
@@ -68,6 +69,17 @@ class AudioService: NSObject {
             swizzlePlayer = try? AVAudioPlayer(contentsOf: url)
             swizzlePlayer?.volume = 1.0
             swizzlePlayer?.prepareToPlay()
+        }
+        if rotatePlayer == nil {
+            let extensions = ["m4a", "mp3", "wav", "caf"]
+            for ext in extensions {
+                if let url = findAudioFile(named: "rotate", ext: ext) {
+                    rotatePlayer = try? AVAudioPlayer(contentsOf: url)
+                    rotatePlayer?.volume = 1.0
+                    rotatePlayer?.prepareToPlay()
+                    break
+                }
+            }
         }
     }
 
@@ -221,11 +233,37 @@ class AudioService: NSObject {
         speakWord("Swizzle")
     }
 
+    func playRotate() {
+        if playPreloaded(rotatePlayer, label: "ROTATE") { return }
+        let extensions = ["m4a", "mp3", "wav", "caf"]
+        for ext in extensions {
+            if let url = findAudioFile(named: "rotate", ext: ext) {
+                do {
+                    let player = try AVAudioPlayer(contentsOf: url)
+                    rotatePlayer = player
+                    player.volume = 1.0
+                    player.prepareToPlay()
+                    if player.play() {
+                        lastPlayedSound = "ROTATE \u{1F50A}"
+                        audioPlaybackConfirmed = true
+                        return
+                    }
+                } catch {
+                    print("[AudioService] Rotate play error: \(error)")
+                }
+            }
+        }
+        lastPlayedSound = "ROTATE (TTS)"
+        audioPlaybackConfirmed = true
+        speakWord("Rotate")
+    }
+
     func stopAll() {
         downPlayer?.stop()
         setPlayer?.stop()
         swizzlePlayer?.stop()
         whistlePlayer?.stop()
+        rotatePlayer?.stop()
         synthesizer.stopSpeaking(at: .immediate)
         stopSilenceKeepAlive()
         sessionActivated = false
@@ -233,6 +271,7 @@ class AudioService: NSObject {
         setPlayer = nil
         swizzlePlayer = nil
         whistlePlayer = nil
+        rotatePlayer = nil
         lastPlayedSound = ""
         audioPlaybackConfirmed = false
     }

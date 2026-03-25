@@ -6,6 +6,7 @@ struct ProfileView: View {
     let authService: AuthService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
+    @Binding var selectedTab: MainTabView.Tab
     @State private var name: String = ""
     @State private var email: String = ""
     @State private var cellPhone: String = ""
@@ -24,6 +25,8 @@ struct ProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
+    @State private var showSavedBanner: Bool = false
+    @FocusState private var isAnyFieldFocused: Bool
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
 
@@ -72,15 +75,52 @@ struct ProfileView: View {
             .preferredColorScheme(.dark)
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        isAnyFieldFocused = false
+                        selectedTab = .home
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "house.fill")
+                            Text("Home")
+                        }
+                        .foregroundStyle(FOATheme.gold)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
+                        isAnyFieldFocused = false
                         saveProfile()
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(FOATheme.gold)
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isAnyFieldFocused = false
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(FOATheme.gold)
+                }
             }
+            .overlay(alignment: .top) {
+                if showSavedBanner {
+                    Text("Saved!")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(FOATheme.gold)
+                        .clipShape(.capsule)
+                        .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .padding(.top, 60)
+                }
+            }
+            .animation(.spring(duration: 0.4), value: showSavedBanner)
             .sensoryFeedback(.success, trigger: savedTrigger)
             .onAppear {
                 let profile = storageService.profile
@@ -195,15 +235,18 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 profileField(icon: "person.fill", placeholder: "Full Name", text: $name)
                     .textContentType(.name)
+                    .focused($isAnyFieldFocused)
 
                 profileField(icon: "phone.fill", placeholder: "Cell Phone", text: $cellPhone)
                     .textContentType(.telephoneNumber)
                     .keyboardType(.phonePad)
+                    .focused($isAnyFieldFocused)
 
                 profileField(icon: "envelope.fill", placeholder: "Best Contact Email (Recruiting)", text: $contactEmail)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
+                    .focused($isAnyFieldFocused)
 
                 pickerField(icon: "mappin.circle.fill", title: "State", selection: $selectedState) {
                     Text("Select State").tag("")
@@ -221,8 +264,10 @@ struct ProfileView: View {
 
             VStack(spacing: 12) {
                 profileField(icon: "building.columns.fill", placeholder: "High School", text: $highSchool)
+                    .focused($isAnyFieldFocused)
 
                 profileField(icon: "shield.fill", placeholder: "Club Team", text: $clubTeam)
+                    .focused($isAnyFieldFocused)
 
                 pickerField(icon: "graduationcap.fill", title: "Graduation Year", selection: $graduationYear) {
                     Text("Select Year").tag("")
@@ -438,6 +483,11 @@ struct ProfileView: View {
         profile.photoData = playerPhotoData
         storageService.saveProfile(profile)
         savedTrigger.toggle()
+        showSavedBanner = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            showSavedBanner = false
+        }
 
         Task {
             await supabaseService.syncPlayerProfile(
