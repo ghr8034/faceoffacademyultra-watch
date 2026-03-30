@@ -85,10 +85,19 @@ class GameDayViewModel {
         refreshTask?.cancel()
         refreshTask = Task {
             await loadMatchups()
+            var backoffSeconds: Double = 60
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                // Adaptive polling: 60s if live games, 300s otherwise
+                let hasLiveGames = matchups.contains { $0.isLive }
+                let interval = hasLiveGames ? 60.0 : 300.0
+                // Add jitter (±10s) to prevent thundering herd
+                let jitter = Double.random(in: -10...10)
+                try? await Task.sleep(for: .seconds(max(30, interval + jitter)))
                 if !Task.isCancelled && isToday {
-                    await loadMatchups()
+                    do {
+                        await loadMatchups()
+                        backoffSeconds = 60 // reset on success
+                    }
                     if let game = selectedGame {
                         await loadFaceoffPlayers(for: game)
                     }

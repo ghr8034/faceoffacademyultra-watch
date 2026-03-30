@@ -330,12 +330,8 @@ struct SignUpView: View {
                     profile.clubTeam = clubTeam.trimmingCharacters(in: .whitespaces)
                     profile.graduationYear = graduationYear
                     storageService.saveProfile(profile)
-                    Task {
-                        await supabaseService.syncPlayerProfile(
-                            email: profile.email,
-                            profile: profile
-                        )
-                    }
+                    // Profile sync to Supabase happens in MainTabView.task{} after
+                    // email confirmation, when the session is fully authenticated.
                     onSignUpComplete()
                 }
             }

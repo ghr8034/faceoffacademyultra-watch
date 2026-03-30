@@ -62,12 +62,24 @@ struct MainTabView: View {
         }
         .task {
             await pushService.requestPermission()
-            let state = storageService.profile.state
+            let profile = storageService.profile
+            let state = profile.state
             if !state.isEmpty {
                 await pushService.registerDeviceWithBackend(
                     email: authService.currentUserEmail,
                     state: state
                 )
+            }
+            // Sync local profile to Supabase (debounced: max once per 15 min).
+            // Runs after email confirmation so session is fully authenticated.
+            let lastSync = UserDefaults.standard.double(forKey: "lastProfileSyncTime")
+            let now = Date().timeIntervalSince1970
+            if !authService.currentUserEmail.isEmpty && (now - lastSync > 900) {
+                await supabaseService.syncPlayerProfile(
+                    email: authService.currentUserEmail,
+                    profile: profile
+                )
+                UserDefaults.standard.set(now, forKey: "lastProfileSyncTime")
             }
         }
     }
