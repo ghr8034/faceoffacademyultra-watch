@@ -22,6 +22,7 @@ struct OnboardingProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var playerPhotoData: Data? = nil
     @State private var showValidationError: Bool = false
+    @State private var showSyncError: Bool = false
     @State private var isSaving: Bool = false
     @FocusState private var isAnyFieldFocused: Bool
 
@@ -272,6 +273,13 @@ struct OnboardingProfileView: View {
                     .transition(.opacity)
             }
 
+            if showSyncError {
+                Text("Profile failed to sync. Please check your connection and try again.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .transition(.opacity)
+            }
+
             Button {
                 isAnyFieldFocused = false
                 if isFormValid {
@@ -390,6 +398,12 @@ struct OnboardingProfileView: View {
                 email: authService.currentUserEmail,
                 profile: profile
             )
+
+            if supabaseService.errorMessage != nil {
+                showSyncError = true
+                isSaving = false
+                return
+            }
 
             if !selectedState.isEmpty {
                 await pushService.registerDeviceWithBackend(

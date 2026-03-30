@@ -27,6 +27,7 @@ struct ProfileView: View {
     @State private var playerPhotoData: Data? = nil
     @State private var savedTrigger: Bool = false
     @State private var showSavedBanner: Bool = false
+    @State private var showSyncError: Bool = false
     @FocusState private var isAnyFieldFocused: Bool
 
     private let positions = ["FOGO", "Midfield", "Attack", "Defense", "Goalie"]
@@ -120,8 +121,21 @@ struct ProfileView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.top, 60)
                 }
+                if showSyncError {
+                    Text("Profile saved locally but failed to sync. Please try saving again.")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color.red)
+                        .clipShape(.capsule)
+                        .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .padding(.top, 60)
+                }
             }
             .animation(.spring(duration: 0.4), value: showSavedBanner)
+            .animation(.spring(duration: 0.4), value: showSyncError)
             .sensoryFeedback(.success, trigger: savedTrigger)
             .onAppear {
                 let profile = storageService.profile
@@ -488,18 +502,27 @@ struct ProfileView: View {
         profile.highlightLinks = highlightLinks
         profile.photoData = playerPhotoData
         storageService.saveProfile(profile)
-        savedTrigger.toggle()
-        showSavedBanner = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            showSavedBanner = false
-        }
+        showSyncError = false
 
         Task {
             await supabaseService.syncPlayerProfile(
                 email: authService.currentUserEmail,
                 profile: profile
             )
+            if supabaseService.errorMessage != nil {
+                showSyncError = true
+                Task {
+                    try? await Task.sleep(for: .seconds(4))
+                    showSyncError = false
+                }
+            } else {
+                savedTrigger.toggle()
+                showSavedBanner = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    showSavedBanner = false
+                }
+            }
         }
 
         guard !selectedState.isEmpty else { return }

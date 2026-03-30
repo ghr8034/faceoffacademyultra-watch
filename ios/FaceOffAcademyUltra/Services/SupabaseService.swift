@@ -178,6 +178,7 @@ class SupabaseService {
                 .from("player_profiles")
                 .upsert(payload, onConflict: "user_email")
                 .execute()
+            errorMessage = nil
         } catch {
             errorMessage = "Profile sync failed: \(error.localizedDescription)"
         }
