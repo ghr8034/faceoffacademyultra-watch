@@ -184,6 +184,43 @@ class SupabaseService {
         }
     }
 
+    func syncHandSpeedResults(_ results: [ReactionTimeResult], email: String) async {
+        let payloads = results.map { result in
+            HandSpeedPayload(
+                userEmail: email,
+                repNumber: result.repNumber,
+                reactionTimeMs: result.reactionTimeMs,
+                wasInStance: result.wasInStance,
+                wasStillAtWhistle: result.wasStillAtWhistle,
+                peakAcceleration: result.peakAcceleration
+            )
+        }
+        do {
+            try await supabase
+                .from("hand_speed_results")
+                .insert(payloads)
+                .execute()
+
+            // Update leaderboard with best/avg reaction time
+            let validResults = results.filter(\.wasInStance)
+            if !validResults.isEmpty {
+                let best = validResults.map(\.reactionTimeMs).min() ?? 0
+                let avg = validResults.map(\.reactionTimeMs).reduce(0, +) / Double(validResults.count)
+                let reactionUpdate = LeaderboardReactionUpdate(
+                    bestReactionTimeMs: best,
+                    avgReactionTimeMs: avg
+                )
+                try await supabase
+                    .from("leaderboard")
+                    .update(reactionUpdate)
+                    .eq("user_email", value: email)
+                    .execute()
+            }
+        } catch {
+            errorMessage = "Hand speed sync failed: \(error.localizedDescription)"
+        }
+    }
+
     func deleteUserData(email: String) async -> Bool {
         do {
             try await supabase
@@ -200,6 +237,12 @@ class SupabaseService {
 
             try await supabase
                 .from("drill_sessions")
+                .delete()
+                .eq("user_email", value: email)
+                .execute()
+
+            try await supabase
+                .from("hand_speed_results")
                 .delete()
                 .eq("user_email", value: email)
                 .execute()
@@ -344,5 +387,33 @@ nonisolated struct BonusCodeInsert: Encodable, Sendable {
         case isActive = "is_active"
         case expiresAt = "expires_at"
         case targetEmail = "target_email"
+    }
+}
+
+nonisolated struct LeaderboardReactionUpdate: Encodable, Sendable {
+    let bestReactionTimeMs: Double
+    let avgReactionTimeMs: Double
+
+    nonisolated enum CodingKeys: String, CodingKey {
+        case bestReactionTimeMs = "best_reaction_time_ms"
+        case avgReactionTimeMs = "avg_reaction_time_ms"
+    }
+}
+
+nonisolated struct HandSpeedPayload: Encodable, Sendable {
+    let userEmail: String
+    let repNumber: Int
+    let reactionTimeMs: Double
+    let wasInStance: Bool
+    let wasStillAtWhistle: Bool
+    let peakAcceleration: Double
+
+    nonisolated enum CodingKeys: String, CodingKey {
+        case userEmail = "user_email"
+        case repNumber = "rep_number"
+        case reactionTimeMs = "reaction_time_ms"
+        case wasInStance = "was_in_stance"
+        case wasStillAtWhistle = "was_still_at_whistle"
+        case peakAcceleration = "peak_acceleration"
     }
 }

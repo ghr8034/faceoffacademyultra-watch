@@ -7,10 +7,12 @@ class StorageService {
     var sessions: [DrillSession] = []
     var profile: UserProfile = UserProfile()
     var savedSettings: DrillSettings = DrillSettings()
+    var handSpeedSessions: [HandSpeedSession] = []
 
     private let sessionsKey = "drillSessions"
     private let profileKey = "userProfile"
     private let settingsKey = "drillSettings"
+    private let handSpeedKey = "handSpeedSessions"
     private let defaults = UserDefaults.standard
 
     init() {
@@ -29,6 +31,10 @@ class StorageService {
         if let data = UserDefaults.standard.data(forKey: settingsKey),
            let decoded = try? JSONDecoder().decode(DrillSettings.self, from: data) {
             savedSettings = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: handSpeedKey),
+           let decoded = try? JSONDecoder().decode([HandSpeedSession].self, from: data) {
+            handSpeedSessions = decoded
         }
         syncWidget()
     }
@@ -76,13 +82,43 @@ class StorageService {
         }
     }
 
+    func saveHandSpeedSession(_ session: HandSpeedSession) {
+        handSpeedSessions.insert(session, at: 0)
+        persistHandSpeedSessions()
+    }
+
+    var recentReactionTimes: [ReactionTimeResult] {
+        handSpeedSessions
+            .flatMap(\.validResults)
+            .prefix(10)
+            .map { $0 }
+    }
+
+    var bestReactionTimeMs: Double? {
+        handSpeedSessions.compactMap(\.bestMs).min()
+    }
+
+    var averageReactionTimeMs: Double? {
+        let allValid = handSpeedSessions.flatMap(\.validResults)
+        guard !allValid.isEmpty else { return nil }
+        return allValid.map(\.reactionTimeMs).reduce(0, +) / Double(allValid.count)
+    }
+
+    private func persistHandSpeedSessions() {
+        if let data = try? JSONEncoder().encode(handSpeedSessions) {
+            UserDefaults.standard.set(data, forKey: handSpeedKey)
+        }
+    }
+
     func clearAllData() {
         sessions = []
         profile = UserProfile()
         savedSettings = DrillSettings()
+        handSpeedSessions = []
         UserDefaults.standard.removeObject(forKey: sessionsKey)
         UserDefaults.standard.removeObject(forKey: profileKey)
         UserDefaults.standard.removeObject(forKey: settingsKey)
+        UserDefaults.standard.removeObject(forKey: handSpeedKey)
         syncWidget()
     }
 

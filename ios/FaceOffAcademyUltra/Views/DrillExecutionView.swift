@@ -3,8 +3,10 @@ import SwiftUI
 struct DrillExecutionView: View {
     let viewModel: DrillViewModel
     let audioService: AudioService
+    var watchService: WatchConnectivityService? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var pulseAnimation = false
+    @State private var showHandSpeedResults = false
 
     var body: some View {
         ZStack {
@@ -65,10 +67,22 @@ struct DrillExecutionView: View {
         }
         .onChange(of: viewModel.phase) { _, newPhase in
             if case .sessionComplete = newPhase {
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    dismiss()
+                if viewModel.handSpeedSession != nil {
+                    Task {
+                        try? await Task.sleep(for: .seconds(1))
+                        showHandSpeedResults = true
+                    }
+                } else {
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        dismiss()
+                    }
                 }
+            }
+        }
+        .sheet(isPresented: $showHandSpeedResults, onDismiss: { dismiss() }) {
+            if let session = viewModel.handSpeedSession {
+                HandSpeedResultsView(session: session)
             }
         }
     }
@@ -95,7 +109,14 @@ struct DrillExecutionView: View {
 
             Spacer()
 
-            Color.clear.frame(width: 44, height: 44)
+            if let watchService {
+                Image(systemName: "applewatch")
+                    .font(.system(size: 16))
+                    .foregroundStyle(watchService.isWatchReachable ? .green : .gray.opacity(0.4))
+                    .frame(width: 44, height: 44)
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
         }
         .padding(.horizontal)
         .padding(.top, 8)
@@ -151,30 +172,47 @@ struct DrillExecutionView: View {
     }
 
     private var phaseSubtitle: some View {
-        Group {
-            switch viewModel.phase {
-            case .idle:
-                Text("Get Ready")
-            case .countdown:
-                Text("Starting...")
-            case .down:
-                Text("Get into position")
-            case .set:
-                Text("Wait for the whistle...")
-            case .whistle:
-                Text("GO! GO! GO!")
-            case .swizzle:
-                Text("SWIZZLE!")
-            case .playTime:
-                Text("Play through")
-            case .repComplete:
-                Text("Rep complete")
-            case .sessionComplete:
-                Text("Great session!")
+        VStack(spacing: 8) {
+            Group {
+                switch viewModel.phase {
+                case .idle:
+                    Text("Get Ready")
+                case .countdown:
+                    Text("Starting...")
+                case .down:
+                    Text("Get into position")
+                case .set:
+                    Text("Wait for the whistle...")
+                case .whistle:
+                    Text("GO! GO! GO!")
+                case .swizzle:
+                    Text("SWIZZLE!")
+                case .playTime:
+                    Text("Play through")
+                case .repComplete:
+                    Text("Rep complete")
+                case .sessionComplete:
+                    Text("Great session!")
+                }
+            }
+            .font(.title3)
+            .foregroundStyle(.white.opacity(0.6))
+
+            // Show reaction time during playTime or repComplete
+            if let ms = viewModel.lastReactionTimeMs {
+                Text(String(format: "%.0fms", ms))
+                    .font(.system(size: 32, weight: .bold, design: .monospaced))
+                    .foregroundStyle(reactionColor(ms: ms))
+                    .transition(.scale.combined(with: .opacity))
+                    .animation(.spring(duration: 0.3), value: ms)
             }
         }
-        .font(.title3)
-        .foregroundStyle(.white.opacity(0.6))
+    }
+
+    private func reactionColor(ms: Double) -> Color {
+        if ms < 150 { return .green }
+        if ms < 250 { return FOATheme.gold }
+        return .red
     }
 
     private var repCounter: some View {

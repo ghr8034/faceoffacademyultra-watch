@@ -5,6 +5,7 @@ struct RootView: View {
     let storageService: StorageService
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
+    let watchService: WatchConnectivityService
     @State private var showSignUp: Bool = true
     @State private var isRestoringSession: Bool = true
 
@@ -22,7 +23,7 @@ struct RootView: View {
                     }
                 }
             } else if authService.isAuthenticated && authService.isEmailVerified {
-                MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService)
+                MainTabView(authService: authService, storageService: storageService, pushService: pushService, supabaseService: supabaseService, watchService: watchService)
                     .transition(.opacity)
             } else if authService.isAuthenticated && !authService.isEmailVerified {
                 EmailVerificationView(authService: authService) {

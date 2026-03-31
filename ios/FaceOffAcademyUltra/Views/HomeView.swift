@@ -6,6 +6,7 @@ struct HomeView: View {
     let pushService: PushNotificationService
     let supabaseService: SupabaseService
     let audioService: AudioService
+    let watchService: WatchConnectivityService
     @State private var showSettings: Bool = false
     @State private var showDrill: Bool = false
     @State private var showHistory: Bool = false
@@ -16,12 +17,13 @@ struct HomeView: View {
     @State private var showMenu: Bool = false
     @State private var showPlayerStats: Bool = false
     @State private var showReminders: Bool = false
+    @State private var showHandSpeedHistory: Bool = false
     @State private var drillViewModel: DrillViewModel?
     @State private var pendingDestination: MenuDestination? = nil
     @State private var reminderService = ReminderService()
 
     nonisolated enum MenuDestination: Sendable {
-        case playerStats, store, foaPlus, settings, adminDashboard, reminders
+        case playerStats, store, foaPlus, settings, adminDashboard, reminders, handSpeed
     }
 
     var body: some View {
@@ -44,6 +46,10 @@ struct HomeView: View {
 
                     Spacer()
 
+                    if !storageService.recentReactionTimes.isEmpty {
+                        lastTenFaceoffsSection
+                    }
+
                     statsBar
 
                     bottomControls
@@ -51,11 +57,11 @@ struct HomeView: View {
             }
             .preferredColorScheme(.dark)
             .sheet(isPresented: $showSettings) {
-                DrillSettingsView(storageService: storageService)
+                DrillSettingsView(storageService: storageService, watchService: watchService)
             }
             .fullScreenCover(isPresented: $showDrill) {
                 if let vm = drillViewModel {
-                    DrillExecutionView(viewModel: vm, audioService: audioService)
+                    DrillExecutionView(viewModel: vm, audioService: audioService, watchService: watchService)
                 }
             }
             .sheet(isPresented: $showHistory) {
@@ -94,7 +100,13 @@ struct HomeView: View {
                     case .settings: showSettings = true
                     case .adminDashboard: showAdminDashboard = true
                     case .reminders: showReminders = true
+                    case .handSpeed: showHandSpeedHistory = true
                     }
+                }
+            }
+            .sheet(isPresented: $showHandSpeedHistory) {
+                if let latest = storageService.handSpeedSessions.first {
+                    HandSpeedResultsView(session: latest)
                 }
             }
         }
@@ -175,12 +187,60 @@ struct HomeView: View {
                 .frame(height: 30)
                 .background(FOATheme.gold.opacity(0.3))
             statItem(value: "\(storageService.sessions.count)", label: "SESSIONS")
+            if let bestMs = storageService.bestReactionTimeMs {
+                Divider()
+                    .frame(height: 30)
+                    .background(FOATheme.gold.opacity(0.3))
+                statItem(value: String(format: "%.0f", bestMs), label: "BEST MS")
+            }
         }
         .padding(.vertical, 16)
         .background(FOATheme.cardBackground)
         .clipShape(.rect(cornerRadius: 12))
         .padding(.horizontal)
         .padding(.bottom, 20)
+    }
+
+    private var lastTenFaceoffsSection: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Image(systemName: "hand.raised.fingers.spread.fill")
+                    .foregroundStyle(.cyan)
+                    .font(.caption)
+                Text("LAST 10 FACEOFFS")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.white.opacity(0.5))
+                    .tracking(1)
+                Spacer()
+            }
+            .padding(.horizontal)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(storageService.recentReactionTimes) { result in
+                        VStack(spacing: 4) {
+                            Text(String(format: "%.0f", result.reactionTimeMs))
+                                .font(.system(.body, design: .monospaced).bold())
+                                .foregroundStyle(reactionTimeColor(ms: result.reactionTimeMs))
+                            Text("ms")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white.opacity(0.4))
+                        }
+                        .frame(width: 56, height: 50)
+                        .background(FOATheme.cardBackground)
+                        .clipShape(.rect(cornerRadius: 8))
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+        .padding(.bottom, 12)
+    }
+
+    private func reactionTimeColor(ms: Double) -> Color {
+        if ms < 150 { return .green }
+        if ms < 250 { return FOATheme.gold }
+        return .red
     }
 
     private var menuSheet: some View {
@@ -192,6 +252,10 @@ struct HomeView: View {
                 .padding(.bottom, 16)
 
             VStack(spacing: 4) {
+                menuRow(icon: "hand.raised.fingers.spread.fill", title: "Hand Speed", color: .cyan) {
+                    pendingDestination = .handSpeed
+                    showMenu = false
+                }
                 menuRow(icon: "chart.bar.fill", title: "Player Stats", color: .cyan) {
                     pendingDestination = .playerStats
                     showMenu = false
@@ -280,7 +344,7 @@ struct HomeView: View {
     private var bottomControls: some View {
         VStack(spacing: 10) {
             Button {
-                let vm = DrillViewModel(audioService: audioService, storageService: storageService, supabaseService: supabaseService, authService: authService)
+                let vm = DrillViewModel(audioService: audioService, storageService: storageService, supabaseService: supabaseService, authService: authService, watchService: watchService)
                 vm.settings = storageService.savedSettings
                 drillViewModel = vm
                 showDrill = true

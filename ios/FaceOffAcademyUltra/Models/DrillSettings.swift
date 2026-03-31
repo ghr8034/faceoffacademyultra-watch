@@ -8,6 +8,7 @@ nonisolated struct DrillSettings: Codable, Sendable {
     var maxSetToWhistleTime: Double = 5.0
     var swizzleMode: Bool = false
     var playTimeAfterWhistle: Double = 2.0
+    var handSpeedTrackingEnabled: Bool = true
 
     var randomDownToSetTime: Double {
         let lo = min(minDownToSetTime, maxDownToSetTime)

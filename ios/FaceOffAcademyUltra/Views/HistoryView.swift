@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HistoryView: View {
     let storageService: StorageService
+    @State private var selectedHandSpeedSession: HandSpeedSession? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,6 +24,9 @@ struct HistoryView: View {
                     Button("Done") { dismiss() }
                         .foregroundStyle(FOATheme.gold)
                 }
+            }
+            .sheet(item: $selectedHandSpeedSession) { session in
+                HandSpeedResultsView(session: session)
             }
         }
     }
@@ -63,7 +67,11 @@ struct HistoryView: View {
     }
 
     private func sessionRow(_ session: DrillSession) -> some View {
-        HStack(spacing: 12) {
+        let matchingHSSession = storageService.handSpeedSessions.first { hs in
+            abs(hs.date.timeIntervalSince(session.date)) < 60
+        }
+
+        return HStack(spacing: 12) {
             Circle()
                 .fill(FOATheme.gold.opacity(0.2))
                 .frame(width: 44, height: 44)
@@ -77,18 +85,40 @@ struct HistoryView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
 
-                Text(formatDuration(session.durationSeconds))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(formatDuration(session.durationSeconds))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    if let avg = matchingHSSession?.averageMs {
+                        Text(String(format: "%.0fms avg", avg))
+                            .font(.caption.bold())
+                            .foregroundStyle(FOATheme.gold)
+                    }
+                }
             }
 
             Spacer()
 
-            Text(session.date, format: .dateTime.hour().minute())
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(session.date, format: .dateTime.hour().minute())
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if matchingHSSession != nil {
+                    Image(systemName: "applewatch")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.green.opacity(0.6))
+                }
+            }
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let hs = matchingHSSession {
+                selectedHandSpeedSession = hs
+            }
+        }
     }
 
     private var groupedSessions: [(key: String, value: [DrillSession])] {

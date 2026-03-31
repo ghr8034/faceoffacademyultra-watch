@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DrillSettingsView: View {
     let storageService: StorageService
+    var watchService: WatchConnectivityService? = nil
     @State private var settings: DrillSettings = DrillSettings()
     @Environment(\.dismiss) private var dismiss
 
@@ -16,6 +17,7 @@ struct DrillSettingsView: View {
                         timingSection
                         whistleSection
                         playTimeSection
+                        watchSection
                     }
                     .padding()
                 }
@@ -256,6 +258,33 @@ struct DrillSettingsView: View {
 
                 Slider(value: $settings.playTimeAfterWhistle, in: 0.5...5, step: 0.5)
                     .tint(FOATheme.gold)
+            }
+        }
+    }
+
+    private var watchSection: some View {
+        settingsCard {
+            VStack(spacing: 12) {
+                HStack {
+                    Label("Apple Watch", systemImage: "applewatch")
+                        .foregroundStyle(.white)
+                    Spacer()
+                }
+
+                if let watchService {
+                    WatchConnectionStatusView(watchService: watchService)
+                }
+
+                Toggle(isOn: $settings.handSpeedTrackingEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hand Speed Tracking")
+                            .foregroundStyle(.white)
+                        Text("Measure reaction time with Watch accelerometer")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tint(FOATheme.gold)
             }
         }
     }
